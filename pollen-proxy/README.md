@@ -34,6 +34,8 @@ GET pollen-proxy-<HASH>.run.app/?type=forecast&<Open-Meteo forecast query>
 
 The browser's main weather request. The proxy adds `OPEN_METEO_API_KEY` and forwards the query to the paid endpoint, `customer-api.open-meteo.com/v1/forecast`. Without the key, it forwards to the free `api.open-meteo.com`. Status and body pass through unchanged, or `502` if Open-Meteo can't be reached within 8 s.
 
+Successful answers are cached in memory for 10 minutes per identical query (same place and units), which cuts Open-Meteo calls from refreshes, TV displays and popular city pages. They are sent gzip-compressed, about 4 KB instead of 18 KB, when the browser accepts it. Errors are passed through and not cached.
+
 If this route fails, the browser falls back to the free API directly. The same Origin/Referer gate applies.
 
 ## Environment variables

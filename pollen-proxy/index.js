@@ -1,7 +1,10 @@
 const functions = require('@google-cloud/functions-framework');
+const zlib = require('zlib');
 
-const CACHE = new Map(); // key: "lat,lon" (2 decimals) → { at, data }
+const CACHE = new Map(); // key: "pollen:lat,lon" or "forecast:<query>" → { at, data }
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour (pollen data is daily; longer cache is fine)
+// Open-Meteo's current conditions update every 15 min, so 10 min is never noticeably stale.
+const FORECAST_TTL_MS = 10 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 1000; // prevent unbounded growth on long-lived instances
 
 // Origin/Referer gate — CORS only protects browsers. Without this, any
@@ -34,6 +37,16 @@ function cacheSet(key, data) {
     CACHE.set(key, { at: Date.now(), data });
 }
 
+// The forecast is ~18 KB of JSON; gzip makes it ~4 KB, as Open-Meteo itself sends it.
+function sendForecast(req, res, data) {
+    res.type('application/json').set('Vary', 'Accept-Encoding');
+    if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+        res.set('Content-Encoding', 'gzip').send(data.gz);
+    } else {
+        res.send(data.text);
+    }
+}
+
 functions.http('pollenProxy', async (req, res) => {
     // CORS
     res.set('Access-Control-Allow-Origin', 'https://noadsweather.com');
@@ -49,14 +62,28 @@ functions.http('pollenProxy', async (req, res) => {
     if (req.query.type === 'forecast') {
         const params = new URL(req.originalUrl || req.url, 'http://localhost').searchParams;
         params.delete('type');
+        params.delete('apikey');
+        const cacheKey = `forecast:${params}`;
+        const cached = CACHE.get(cacheKey);
+        if (cached && Date.now() - cached.at < FORECAST_TTL_MS) {
+            sendForecast(req, res, cached.data);
+            return;
+        }
         const key = process.env.OPEN_METEO_API_KEY;
         if (key) params.set('apikey', key);
         const host = key ? 'customer-api.open-meteo.com' : 'api.open-meteo.com';
         try {
             const upstream = await fetch(`https://${host}/v1/forecast?${params}`,
                 { signal: AbortSignal.timeout(8000) });
-            if (!upstream.ok) console.error(`pollen-proxy: open-meteo status ${upstream.status}`);
-            res.status(upstream.status).type('application/json').send(await upstream.text());
+            const text = await upstream.text();
+            if (!upstream.ok) {
+                console.error(`pollen-proxy: open-meteo status ${upstream.status}`);
+                res.status(upstream.status).type('application/json').send(text);
+                return;
+            }
+            const data = { text, gz: zlib.gzipSync(text) };
+            cacheSet(cacheKey, data);
+            sendForecast(req, res, data);
         } catch (err) {
             console.error('pollen-proxy: open-meteo error:', err?.name, err?.message);
             res.status(502).json({ error: 'Failed to fetch forecast' });
