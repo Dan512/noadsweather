@@ -26,19 +26,22 @@ Returns the Google Pollen API response shape (`{ dailyInfo: [...] }`), passed th
 | `500` | API key not configured, or upstream failure with no cached response |
 | `502` | Upstream Google Pollen API returned a non-OK status |
 
-### Forecast fallback
+### Forecast
 
 ```
 GET pollen-proxy-<HASH>.run.app/?type=forecast&<Open-Meteo forecast query>
 ```
 
-Makes the same `api.open-meteo.com/v1/forecast` request from Cloud Run and passes the status and body through unchanged (`502` if Open-Meteo can't be reached). The browser uses it only when it can't reach Open-Meteo directly, which happens on some VPN servers. Same Origin/Referer gate; no API key involved.
+The browser's main weather request. The proxy adds `OPEN_METEO_API_KEY` and forwards the query to the paid endpoint, `customer-api.open-meteo.com/v1/forecast`. Without the key, it forwards to the free `api.open-meteo.com`. Status and body pass through unchanged, or `502` if Open-Meteo can't be reached within 8 s.
+
+If this route fails, the browser falls back to the free API directly. The same Origin/Referer gate applies.
 
 ## Environment variables
 
 | Name | Required | Purpose |
 |---|---|---|
 | `POLLEN_API_KEY` | Yes | Google Pollen API key (Cloud Run env var or Secret Manager) |
+| `OPEN_METEO_API_KEY` | No | Open-Meteo paid API key. Set it with `gcloud run services update pollen-proxy --region us-central1 --update-env-vars OPEN_METEO_API_KEY=...`. Use `--update-env-vars` (not `--set-env-vars`), which keeps the other variables. |
 
 ## Deploy
 

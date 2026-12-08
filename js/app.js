@@ -1284,15 +1284,14 @@ async function fetchOpenMeteo(lat, lon) {
         timezone: 'auto',
         forecast_days: 10,
     });
-    // Some VPN servers are blocked by Open-Meteo and drop the connection
-    // silently, so give up after 5 s and ask our own proxy to make the same
-    // request. If that fails too, report the original "unreachable".
+    // Our proxy holds the paid Open-Meteo key (reserved servers, and it works
+    // for VPN servers Open-Meteo blocks). If the proxy is down or slow, ask the
+    // free API directly; its error decides the message shown.
     try {
-        return await fetchForecastJson(`https://api.open-meteo.com/v1/forecast?${params}`, 5000);
+        return await fetchForecastJson(`${POLLEN_PROXY_URL}?type=forecast&${params}`, 10000);
     } catch (err) {
-        if (err.message !== 'unreachable') throw err;
-        return fetchForecastJson(`${POLLEN_PROXY_URL}?type=forecast&${params}`, 15000)
-            .catch(() => { throw err; });
+        console.warn('Forecast proxy failed, trying Open-Meteo directly:', err);
+        return fetchForecastJson(`https://api.open-meteo.com/v1/forecast?${params}`, 20000);
     }
 }
 
