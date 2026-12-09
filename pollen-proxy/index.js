@@ -66,9 +66,11 @@ functions.http('pollenProxy', async (req, res) => {
         const cacheKey = `forecast:${params}`;
         const cached = CACHE.get(cacheKey);
         // These two lines feed the forecast_cache_hit / forecast_cache_miss log-based metrics.
-        // Keep them free of location and IP.
-        if (cached && Date.now() - cached.at < FORECAST_TTL_MS) {
-            console.log('forecast-cache hit');
+        // Keep them free of location and IP. A hit's age (seconds since the answer was
+        // cached) tells reload loops (seconds) apart from different visitors (minutes).
+        const age = cached ? Date.now() - cached.at : Infinity;
+        if (age < FORECAST_TTL_MS) {
+            console.log(`forecast-cache hit ${Math.round(age / 1000)}s`);
             sendForecast(req, res, cached.data);
             return;
         }
