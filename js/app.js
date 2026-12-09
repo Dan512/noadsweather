@@ -1595,7 +1595,7 @@ function renderPollen(airQuality, lat, lon) {
         // European locations — show Open-Meteo pollen directly
         section.innerHTML = `
             <h2>${t('pollen')}</h2>
-            <div class="pollen-scroll">
+            <div class="pollen-scroll${openMeteoPollen.length <= 3 ? ' pollen-few' : ''}">
                 ${openMeteoPollen.map(p => `
                     <div class="pollen-item">
                         <div class="detail-label">${p.name}</div>
@@ -1682,7 +1682,7 @@ function displayPollenData(data) {
                 <div class="pollen-item">
                     <div class="detail-label">${escapeHtml(p.name)}</div>
                     <div class="detail-value" style="color:${pollenIndexColor(p.value)};">${escapeHtml(p.category)}</div>
-                    <div style="font-size:0.7rem;color:var(--text-muted);">${Number(p.value) || 0}/5</div>
+                    <div class="pollen-score">${Number(p.value) || 0}/5</div>
                 </div>`).join('')}
         </div>
     `;

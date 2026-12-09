@@ -65,10 +65,14 @@ functions.http('pollenProxy', async (req, res) => {
         params.delete('apikey');
         const cacheKey = `forecast:${params}`;
         const cached = CACHE.get(cacheKey);
+        // These two lines feed the forecast_cache_hit / forecast_cache_miss log-based metrics.
+        // Keep them free of location and IP.
         if (cached && Date.now() - cached.at < FORECAST_TTL_MS) {
+            console.log('forecast-cache hit');
             sendForecast(req, res, cached.data);
             return;
         }
+        console.log('forecast-cache miss');
         const key = process.env.OPEN_METEO_API_KEY;
         if (key) params.set('apikey', key);
         const host = key ? 'customer-api.open-meteo.com' : 'api.open-meteo.com';

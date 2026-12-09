@@ -38,6 +38,15 @@ Successful answers are cached in memory for 10 minutes per identical query (same
 
 If this route fails, the browser falls back to the free API directly. The same Origin/Referer gate applies.
 
+Each forecast request writes one log line, `forecast-cache hit` or `forecast-cache miss`, with no location or IP. Two log-based metrics count them, and you can chart them in Metrics Explorer under `logging/user/forecast_cache_hit` and `logging/user/forecast_cache_miss`. Misses are the requests Open-Meteo bills. To recreate the metrics:
+
+```bash
+gcloud logging metrics create forecast_cache_hit --description="pollen-proxy forecast served from cache" \
+  --log-filter='resource.type="cloud_run_revision" AND resource.labels.service_name="pollen-proxy" AND textPayload="forecast-cache hit"'
+gcloud logging metrics create forecast_cache_miss --description="pollen-proxy forecast fetched from Open-Meteo" \
+  --log-filter='resource.type="cloud_run_revision" AND resource.labels.service_name="pollen-proxy" AND textPayload="forecast-cache miss"'
+```
+
 ## Environment variables
 
 | Name | Required | Purpose |

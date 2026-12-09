@@ -1625,7 +1625,7 @@ section h2 {
 .columns-row {
     display: flex;
     gap: 1rem;
-    align-items: flex-start;
+    align-items: stretch;
     margin-bottom: 1rem;
 }
 
@@ -1640,6 +1640,11 @@ section h2 {
 
 .weather-col > section {
     width: 100%;
+}
+
+/* Side-by-side cards end at the same line: the shorter column's cards grow to fill. */
+.weather-col > section:not(.section-minimized) {
+    flex-grow: 1;
 }
 
 .section-wide {
@@ -1792,7 +1797,30 @@ body.is-dragging .weather-col:empty {
     min-width: 70px;
 }
 
-/* Fewer pollen items — single row, bigger text */
+.pollen-score {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+
+/* Pollen card (#details-section): when stretched to match the card beside it,
+   its content sits in the middle instead of the top. */
+#details-section:not(.section-minimized) {
+    display: flex;
+    flex-direction: column;
+    container-type: inline-size; /* for the cqi font sizes below */
+}
+
+#details-section > .pollen-scroll,
+#pollen-content {
+    margin-block: auto;
+}
+
+#pollen-content {
+    text-align: center;
+}
+
+/* Fewer pollen items — single row, bigger text. Sizes follow the card's width
+   so "Very High" two or three times still fits a narrow half-width card. */
 .pollen-few {
     grid-template-rows: 1fr;
     justify-content: center;
@@ -1803,11 +1831,28 @@ body.is-dragging .weather-col:empty {
 }
 
 .pollen-few .detail-label {
-    font-size: 1.05rem;
+    font-size: clamp(1.05rem, 4.5cqi, 1.2rem);
 }
 
 .pollen-few .detail-value {
-    font-size: 1.3rem;
+    font-size: clamp(1.3rem, 5.5cqi, 1.6rem);
+}
+
+.pollen-few .pollen-score {
+    font-size: 0.8rem;
+}
+
+/* One or two types: larger still */
+.pollen-few:not(:has(> :nth-child(3))) .detail-label {
+    font-size: clamp(1.05rem, 5.5cqi, 1.4rem);
+}
+
+.pollen-few:not(:has(> :nth-child(3))) .detail-value {
+    font-size: clamp(1.3rem, 8cqi, 2rem);
+}
+
+.pollen-few:not(:has(> :nth-child(3))) .pollen-score {
+    font-size: 0.9rem;
 }
 
 .current-detail-col {
