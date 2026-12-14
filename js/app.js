@@ -2852,7 +2852,10 @@ async function createVectorRadar(container, lat, lon, frames, nowIndex) {
                 // RainViewer past. Color scheme 2 = Universal Blue, the only
                 // scheme RainViewer currently documents at
                 // https://www.rainviewer.com/api/color-schemes.html
-                : { tiles: [`https://tilecache.rainviewer.com${frame.path}/256/{z}/{x}/{y}/2/1_0.png`] };
+                // RainViewer serves z7 at most; z8+ returns a "Zoom Level Not
+                // Supported" image with HTTP 200, which wider (full-width) cards
+                // request. maxzoom makes MapLibre scale z7 up instead.
+                : { tiles: [`https://tilecache.rainviewer.com${frame.path}/256/{z}/{x}/{y}/2/1_0.png`], maxzoom: 7 };
             map.addSource(`radar-${i}`, { type: 'raster', tileSize: 256, ...src });
             map.addLayer({
                 id: `radar-${i}`,
