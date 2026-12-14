@@ -2884,7 +2884,10 @@ async function createVectorRadar(container, lat, lon, frames, nowIndex) {
         // the same timings the <img> grid used.
         frames.forEach((frame, i) => {
             const src = frame.source === 'future'
-                ? { tiles: [`${NOADSRADAR_BASE}/tile/${frame.minute}/{z}/{x}/{y}.png`], minzoom: 5, maxzoom: 9 }
+                // tile_url carries ?v=<run_init_utc>, so a new hourly run never
+                // reuses last hour's cached tile. NoAdsRadar serves z5–z10, but its
+                // data has no detail past z7, so MapLibre enlarges z7 instead.
+                ? { tiles: [`${NOADSRADAR_BASE}${frame.tile_url}`], minzoom: 5, maxzoom: 7 }
                 // RainViewer past. Color scheme 2 = Universal Blue, the only
                 // scheme RainViewer currently documents at
                 // https://www.rainviewer.com/api/color-schemes.html
@@ -3015,7 +3018,7 @@ function createRasterRadar(container, lat, lon, frames, nowIndex) {
     // Returns the tile-URL builder appropriate for the frame's source.
     function tileSrcFor(frame) {
         if (frame.source === 'future') {
-            return (tx, ty) => `${NOADSRADAR_BASE}/tile/${frame.minute}/${zoom}/${tx}/${ty}.png`;
+            return (tx, ty) => NOADSRADAR_BASE + frame.tile_url.replace('{z}', zoom).replace('{x}', tx).replace('{y}', ty);
         }
         // RainViewer past
         // Color scheme 2 = Universal Blue, the only scheme RainViewer
