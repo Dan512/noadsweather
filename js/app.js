@@ -2686,11 +2686,13 @@ async function loadRadar(lat, lon) {
     }
 }
 
-// City center marker — simple crosshair. The map is locked and centered on
-// the city, so a static overlay at 50%/50% is exact for both radar paths.
+// City center dot. The raster fallback's tile grid is locked and centered on
+// the city, so a static overlay at 50%/50% is exact there. The MapLibre map
+// can be dragged, so it puts the same dot on a real map marker instead.
+const RADAR_DOT_STYLE = 'width:12px;height:12px;border:2px solid #2563eb;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,0.8);pointer-events:none;';
 const RADAR_MARKER_HTML = `
     <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:10;pointer-events:none;">
-        <div style="width:12px;height:12px;border:2px solid #2563eb;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,0.8);"></div>
+        <div style="${RADAR_DOT_STYLE}"></div>
     </div>`;
 
 // --- MapLibre (vector) radar path --------------------------------------------
@@ -2793,7 +2795,6 @@ async function createVectorRadar(container, lat, lon, frames, nowIndex) {
     const mapDiv = document.createElement('div');
     mapDiv.style.cssText = 'position:absolute;inset:0;';
     container.appendChild(mapDiv);
-    container.insertAdjacentHTML('beforeend', RADAR_MARKER_HTML);
 
     // Match the raster grid's field of view. The 5x5 grid always showed
     // exactly one z7 tile across the container's width (2.8125° of
@@ -2804,6 +2805,13 @@ async function createVectorRadar(container, lat, lon, frames, nowIndex) {
     const width = container.clientWidth || 400;
     const zoom = Math.log2(width) - 2;
 
+    // Drag and zoom, with cooperative gestures so the map never traps page
+    // scrolling: on phones one finger scrolls the page and two move the map;
+    // on desktop a plain wheel scrolls the page and Ctrl/⌘ + wheel zooms.
+    // TV display mode stays locked. Zoom is capped at 4–9: below 4 the US
+    // forecast tiles (z5+) drop out, above 9 the past radar (RainViewer's z7
+    // tiles, scaled up) turns to blocks.
+    const interactive = !DISPLAY_MODE;
     const map = new maplibregl.Map({
         container: mapDiv,
         style: isDarkMode()
@@ -2811,14 +2819,42 @@ async function createVectorRadar(container, lat, lon, frames, nowIndex) {
             : 'https://tiles.openfreemap.org/styles/positron',
         center: [lon, lat],
         zoom,
-        interactive: false, // locked map — no pan/zoom, like the static grid
+        minZoom: 4,
+        maxZoom: 9,
+        interactive,
+        cooperativeGestures: interactive,
+        dragRotate: false,
+        touchPitch: false,
         attributionControl: false,
+        locale: {
+            'CooperativeGesturesHandler.WindowsHelpText': t('radarHintCtrl'),
+            'CooperativeGesturesHandler.MacHelpText': t('radarHintMac'),
+            'CooperativeGesturesHandler.MobileHelpText': t('radarHintTouch'),
+            'NavigationControl.ZoomIn': t('radarZoomIn'),
+            'NavigationControl.ZoomOut': t('radarZoomOut'),
+        },
     });
 
     try {
         // OSM attribution is required by ODbL; compact mode keeps it out of
         // the way on a ~430px card while staying one tap from readable.
         map.addControl(new maplibregl.AttributionControl({ compact: true }));
+
+        if (interactive) {
+            map.touchZoomRotate.disableRotation(); // radar stays north-up
+            map.keyboard.disableRotation();
+            map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+            // Back to the starting view. Lucide "locate-fixed" icon (lucide.dev, ISC license), inlined.
+            const recenter = document.createElement('div');
+            recenter.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+            const label = escapeHtml(t('radarRecenter'));
+            recenter.innerHTML = `<button type="button" title="${label}" aria-label="${label}"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg></button>`;
+            recenter.firstElementChild.addEventListener('click', () => map.easeTo({ center: [lon, lat], zoom }));
+            map.addControl({ onAdd: () => recenter, onRemove: () => recenter.remove() }, 'top-right');
+        }
+        const dot = document.createElement('div');
+        dot.style.cssText = RADAR_DOT_STYLE;
+        new maplibregl.Marker({ element: dot }).setLngLat([lon, lat]).addTo(map);
 
         // Wait for 'style.load' (network-driven), NOT 'load' — 'load' only
         // fires after a first render frame, and hidden/background tabs get

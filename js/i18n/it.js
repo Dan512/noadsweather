@@ -249,6 +249,12 @@ TRANSLATIONS.it = {
         radarNow: 'ORA',
         slowerRadar: 'Più lento',
         fasterRadar: 'Più veloce',
+        radarZoomIn: 'Ingrandisci',
+        radarZoomOut: 'Riduci',
+        radarRecenter: 'Ricentra la mappa',
+        radarHintCtrl: 'Usa Ctrl + rotellina per ingrandire la mappa',
+        radarHintMac: 'Usa ⌘ + rotellina per ingrandire la mappa',
+        radarHintTouch: 'Usa due dita per spostare la mappa',
 
         // Show prefix
         showSectionPrefix: 'Mostra {name}',

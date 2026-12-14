@@ -261,6 +261,12 @@ const TRANSLATIONS = {
         radarNow: 'NOW',
         slowerRadar: 'Slower',
         fasterRadar: 'Faster',
+        radarZoomIn: 'Zoom in',
+        radarZoomOut: 'Zoom out',
+        radarRecenter: 'Re-center map',
+        radarHintCtrl: 'Use Ctrl + scroll to zoom the map',
+        radarHintMac: 'Use ⌘ + scroll to zoom the map',
+        radarHintTouch: 'Use two fingers to move the map',
 
         // Show prefix for restoring hidden sections
         showSectionPrefix: 'Show {name}',

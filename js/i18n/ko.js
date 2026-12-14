@@ -249,6 +249,12 @@ TRANSLATIONS.ko = {
         radarNow: '지금',
         slowerRadar: '느리게',
         fasterRadar: '빠르게',
+        radarZoomIn: '확대',
+        radarZoomOut: '축소',
+        radarRecenter: '지도 중앙으로',
+        radarHintCtrl: 'Ctrl + 스크롤로 지도 확대/축소',
+        radarHintMac: '⌘ + 스크롤로 지도 확대/축소',
+        radarHintTouch: '두 손가락으로 지도 이동',
 
         // Show prefix
         showSectionPrefix: '{name} 표시',

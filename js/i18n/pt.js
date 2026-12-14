@@ -249,6 +249,12 @@ TRANSLATIONS.pt = {
         radarNow: 'AGORA',
         slowerRadar: 'Mais lento',
         fasterRadar: 'Mais rápido',
+        radarZoomIn: 'Aproximar',
+        radarZoomOut: 'Afastar',
+        radarRecenter: 'Centralizar mapa',
+        radarHintCtrl: 'Use Ctrl + rolagem para dar zoom no mapa',
+        radarHintMac: 'Use ⌘ + rolagem para dar zoom no mapa',
+        radarHintTouch: 'Use dois dedos para mover o mapa',
 
         // Show prefix
         showSectionPrefix: 'Mostrar {name}',

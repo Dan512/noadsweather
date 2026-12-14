@@ -249,6 +249,12 @@ TRANSLATIONS.zh = {
         radarNow: '现在',
         slowerRadar: '较慢',
         fasterRadar: '较快',
+        radarZoomIn: '放大',
+        radarZoomOut: '缩小',
+        radarRecenter: '地图回到中心',
+        radarHintCtrl: '使用 Ctrl + 滚动缩放地图',
+        radarHintMac: '使用 ⌘ + 滚动缩放地图',
+        radarHintTouch: '使用两根手指移动地图',
 
         // Show prefix
         showSectionPrefix: '显示{name}',

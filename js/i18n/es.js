@@ -249,6 +249,12 @@ TRANSLATIONS.es = {
         radarNow: 'AHORA',
         slowerRadar: 'Más lento',
         fasterRadar: 'Más rápido',
+        radarZoomIn: 'Acercar',
+        radarZoomOut: 'Alejar',
+        radarRecenter: 'Centrar mapa',
+        radarHintCtrl: 'Usa Ctrl + desplazamiento para hacer zoom en el mapa',
+        radarHintMac: 'Usa ⌘ + desplazamiento para hacer zoom en el mapa',
+        radarHintTouch: 'Usa dos dedos para mover el mapa',
 
         // Show prefix
         showSectionPrefix: 'Mostrar {name}',

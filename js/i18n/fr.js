@@ -249,6 +249,12 @@ TRANSLATIONS.fr = {
         radarNow: 'MAINTENANT',
         slowerRadar: 'Plus lent',
         fasterRadar: 'Plus rapide',
+        radarZoomIn: 'Zoom avant',
+        radarZoomOut: 'Zoom arrière',
+        radarRecenter: 'Recentrer la carte',
+        radarHintCtrl: 'Utilisez Ctrl + molette pour zoomer sur la carte',
+        radarHintMac: 'Utilisez ⌘ + molette pour zoomer sur la carte',
+        radarHintTouch: 'Utilisez deux doigts pour déplacer la carte',
 
         // Show prefix
         showSectionPrefix: 'Afficher {name}',

@@ -249,6 +249,12 @@ TRANSLATIONS.ja = {
         radarNow: '現在',
         slowerRadar: '遅く',
         fasterRadar: '速く',
+        radarZoomIn: '拡大',
+        radarZoomOut: '縮小',
+        radarRecenter: '地図を中央に戻す',
+        radarHintCtrl: 'Ctrl + スクロールで地図を拡大・縮小',
+        radarHintMac: '⌘ + スクロールで地図を拡大・縮小',
+        radarHintTouch: '2本の指で地図を移動',
 
         // Show prefix
         showSectionPrefix: '{name}を表示',

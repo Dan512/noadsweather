@@ -249,6 +249,12 @@ TRANSLATIONS.hi = {
         radarNow: 'अभी',
         slowerRadar: 'धीमा',
         fasterRadar: 'तेज़',
+        radarZoomIn: 'ज़ूम इन',
+        radarZoomOut: 'ज़ूम आउट',
+        radarRecenter: 'मानचित्र को केंद्र में लाएं',
+        radarHintCtrl: 'मानचित्र ज़ूम करने के लिए Ctrl + स्क्रॉल का उपयोग करें',
+        radarHintMac: 'मानचित्र ज़ूम करने के लिए ⌘ + स्क्रॉल का उपयोग करें',
+        radarHintTouch: 'मानचित्र को हिलाने के लिए दो उंगलियों का उपयोग करें',
 
         // Show prefix
         showSectionPrefix: '{name} दिखाएं',

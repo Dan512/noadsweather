@@ -249,6 +249,12 @@ TRANSLATIONS.nl = {
         radarNow: 'NU',
         slowerRadar: 'Langzamer',
         fasterRadar: 'Sneller',
+        radarZoomIn: 'Inzoomen',
+        radarZoomOut: 'Uitzoomen',
+        radarRecenter: 'Kaart centreren',
+        radarHintCtrl: 'Gebruik Ctrl + scrollen om op de kaart te zoomen',
+        radarHintMac: 'Gebruik ⌘ + scrollen om op de kaart te zoomen',
+        radarHintTouch: 'Gebruik twee vingers om de kaart te verplaatsen',
 
         // Show prefix
         showSectionPrefix: '{name} tonen',

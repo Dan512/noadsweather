@@ -249,6 +249,12 @@ TRANSLATIONS.ru = {
         radarNow: 'СЕЙЧАС',
         slowerRadar: 'Медленнее',
         fasterRadar: 'Быстрее',
+        radarZoomIn: 'Приблизить',
+        radarZoomOut: 'Отдалить',
+        radarRecenter: 'Центрировать карту',
+        radarHintCtrl: 'Используйте Ctrl + прокрутку для масштабирования карты',
+        radarHintMac: 'Используйте ⌘ + прокрутку для масштабирования карты',
+        radarHintTouch: 'Используйте два пальца для перемещения карты',
 
         // Show prefix
         showSectionPrefix: 'Показать {name}',

@@ -249,6 +249,12 @@ TRANSLATIONS.pl = {
         radarNow: 'TERAZ',
         slowerRadar: 'Wolniej',
         fasterRadar: 'Szybciej',
+        radarZoomIn: 'Powiększ',
+        radarZoomOut: 'Pomniejsz',
+        radarRecenter: 'Wyśrodkuj mapę',
+        radarHintCtrl: 'Użyj Ctrl + przewijania, aby powiększyć mapę',
+        radarHintMac: 'Użyj ⌘ + przewijania, aby powiększyć mapę',
+        radarHintTouch: 'Użyj dwóch palców, aby przesunąć mapę',
 
         // Show prefix
         showSectionPrefix: 'Pokaż {name}',

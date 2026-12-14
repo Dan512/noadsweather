@@ -249,6 +249,12 @@ TRANSLATIONS.de = {
         radarNow: 'JETZT',
         slowerRadar: 'Langsamer',
         fasterRadar: 'Schneller',
+        radarZoomIn: 'Vergrößern',
+        radarZoomOut: 'Verkleinern',
+        radarRecenter: 'Karte zentrieren',
+        radarHintCtrl: 'Strg + Scrollen zum Zoomen der Karte',
+        radarHintMac: '⌘ + Scrollen zum Zoomen der Karte',
+        radarHintTouch: 'Karte mit zwei Fingern bewegen',
 
         // Show prefix
         showSectionPrefix: '{name} anzeigen',

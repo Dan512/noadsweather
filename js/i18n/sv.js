@@ -249,6 +249,12 @@ TRANSLATIONS.sv = {
         radarNow: 'NU',
         slowerRadar: 'Långsammare',
         fasterRadar: 'Snabbare',
+        radarZoomIn: 'Zooma in',
+        radarZoomOut: 'Zooma ut',
+        radarRecenter: 'Centrera kartan',
+        radarHintCtrl: 'Använd Ctrl + scroll för att zooma kartan',
+        radarHintMac: 'Använd ⌘ + scroll för att zooma kartan',
+        radarHintTouch: 'Använd två fingrar för att flytta kartan',
 
         // Show prefix
         showSectionPrefix: 'Visa {name}',

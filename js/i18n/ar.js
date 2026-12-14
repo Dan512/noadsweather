@@ -249,6 +249,12 @@ TRANSLATIONS.ar = {
         radarNow: 'الآن',
         slowerRadar: 'أبطأ',
         fasterRadar: 'أسرع',
+        radarZoomIn: 'تكبير',
+        radarZoomOut: 'تصغير',
+        radarRecenter: 'توسيط الخريطة',
+        radarHintCtrl: 'استخدم Ctrl + التمرير لتكبير الخريطة',
+        radarHintMac: 'استخدم ⌘ + التمرير لتكبير الخريطة',
+        radarHintTouch: 'استخدم إصبعين لتحريك الخريطة',
 
         // Show prefix
         showSectionPrefix: 'عرض {name}',
