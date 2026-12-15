@@ -2894,7 +2894,11 @@ async function createVectorRadar(container, lat, lon, frames, nowIndex) {
                 // RainViewer serves z7 at most; z8+ returns a "Zoom Level Not
                 // Supported" image with HTTP 200, which wider (full-width) cards
                 // request. maxzoom makes MapLibre scale z7 up instead.
-                : { tiles: [`https://tilecache.rainviewer.com${frame.path}/256/{z}/{x}/{y}/2/1_0.png`], maxzoom: 7 };
+                // minzoom: when a tile fails (RainViewer allows 500 tiles/min per
+                // IP), MapLibre falls back to parent tiles down to minzoom; without
+                // it that reaches z1 and draws ~60 km blocks. The map's minZoom 4
+                // never needs tiles below z5.
+                : { tiles: [`https://tilecache.rainviewer.com${frame.path}/256/{z}/{x}/{y}/2/1_0.png`], minzoom: 5, maxzoom: 7 };
             map.addSource(`radar-${i}`, { type: 'raster', tileSize: 256, ...src });
             map.addLayer({
                 id: `radar-${i}`,
