@@ -1411,6 +1411,12 @@ async function fetchProxyAlerts(lat, lon, country, region) {
 
 async function fetchAlerts(lat, lon, country, region) {
     if (country === 'United States') return fetchNWSAlerts(lat, lon);
+    // "My location" has no country. Ask NWS first: it has the full text for US
+    // points and nothing for the rest of the world.
+    if (!country) {
+        const alerts = await fetchNWSAlerts(lat, lon);
+        if (alerts.length) return alerts;
+    }
     return fetchProxyAlerts(lat, lon, country, region);
 }
 
