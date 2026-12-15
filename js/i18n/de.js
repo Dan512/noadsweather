@@ -198,6 +198,13 @@ TRANSLATIONS.de = {
         refreshingRadar: 'Radar wird aktualisiert...',
         radarUnavailable: 'Radar nicht verfügbar',
         pollenDataUnavailable: 'Pollendaten für diesen Ort nicht verfügbar',
+        pollenGrass: 'Gräser',
+        pollenBirch: 'Birke',
+        pollenRagweed: 'Ambrosia',
+        pollenAlder: 'Erle',
+        pollenOlive: 'Olive',
+        pollenMugwort: 'Beifuß',
+        pollenNone: 'Keine nennenswerte Pollenbelastung',
 
         // Astronomy labels
         sunrise: 'Sonnenaufgang',

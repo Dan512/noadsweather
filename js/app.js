@@ -937,9 +937,16 @@ function updateDayBackgrounds() {
 
 // --- API Functions -----------------------------------------------------------
 
+// fetch() that gives up after `ms` waiting for a response to start.
+function fetchTimeout(url, ms, opts) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    return fetch(url, { ...opts, signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
 async function geocodeFetch(name) {
     const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=en&format=json`;
-    const res = await fetch(url);
+    const res = await fetchTimeout(url, 8000);
     if (!res.ok) throw new Error('Geocoding request failed');
     return res.json();
 }
@@ -1188,13 +1195,14 @@ async function geocode(query) {
         throw new Error(t('locationNotFound'));
     }
 
-    let results = data.results.map(r => ({
+    const toResults = d => (d.results || []).map(r => ({
         name: r.name,
         region: r.admin1 || '',
         country: r.country || '',
         lat: r.latitude,
         lon: r.longitude,
     }));
+    let results = toResults(data);
 
     // Filter by region if provided
     if (filterRegion) {
@@ -1207,6 +1215,11 @@ async function geocode(query) {
                 || matchesStateAbbr(filter, region);
         });
         if (filtered.length > 0) results = filtered;
+        else if (!query.includes(',')) {
+            // "Green Bay": the last word was part of the name, not a state.
+            const full = toResults(await geocodeFetch(query));
+            if (full.length > 0) { results = full; filterRegion = ''; }
+        }
     }
 
     // If only one result or user already filtered, return it
@@ -1316,7 +1329,7 @@ async function fetchAirQuality(lat, lon) {
             longitude: lon,
             current: 'us_aqi,grass_pollen,birch_pollen,ragweed_pollen,alder_pollen,olive_pollen,mugwort_pollen',
         });
-        const res = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${params}`);
+        const res = await fetchTimeout(`https://air-quality-api.open-meteo.com/v1/air-quality?${params}`, 8000);
         if (!res.ok) return null;
         return (await res.json()).current;
     } catch {
@@ -1336,12 +1349,12 @@ function aqiLabel(aqi) {
 function pollenSummary(aq) {
     if (!aq) return null;
     const types = [
-        { name: 'Grass', val: aq.grass_pollen },
-        { name: 'Birch', val: aq.birch_pollen },
-        { name: 'Ragweed', val: aq.ragweed_pollen },
-        { name: 'Alder', val: aq.alder_pollen },
-        { name: 'Olive', val: aq.olive_pollen },
-        { name: 'Mugwort', val: aq.mugwort_pollen },
+        { name: t('pollenGrass'), val: aq.grass_pollen },
+        { name: t('pollenBirch'), val: aq.birch_pollen },
+        { name: t('pollenRagweed'), val: aq.ragweed_pollen },
+        { name: t('pollenAlder'), val: aq.alder_pollen },
+        { name: t('pollenOlive'), val: aq.olive_pollen },
+        { name: t('pollenMugwort'), val: aq.mugwort_pollen },
     ].filter(t => t.val !== null && t.val !== undefined);
     if (types.length === 0) return null;
 
@@ -1665,7 +1678,7 @@ function displayPollenData(data) {
     }
 
     if (items.length === 0) {
-        content.innerHTML = '<span style="color:var(--text-muted);font-size:0.85rem;">No significant pollen detected</span>';
+        content.innerHTML = `<span style="color:var(--text-muted);font-size:0.85rem;">${t('pollenNone')}</span>`;
         return;
     }
 
@@ -1698,8 +1711,16 @@ async function loadPollenData(lat, lon) {
 
     try {
         const res = await fetch(`${POLLEN_PROXY_URL}?lat=${lat}&lon=${lon}`);
+        if (!res.ok) throw new Error(`status ${res.status}`); // an error must not be cached for the day
         const data = await res.json();
-        localStorage.setItem(cacheKey, JSON.stringify(data));
+        try {
+            // Drop other days' entries so the cache can't fill localStorage.
+            const today = cacheKey.slice(-10);
+            Object.keys(localStorage).forEach(k => {
+                if (k.startsWith('pollen_') && !k.endsWith(today)) localStorage.removeItem(k);
+            });
+            localStorage.setItem(cacheKey, JSON.stringify(data));
+        } catch (e) { /* storage full or blocked: still show the data */ }
         displayPollenData(data);
     } catch (e) {
         const content = document.getElementById('pollen-content');
@@ -2517,7 +2538,12 @@ let radarPreloadTimer = null;
 let radarLoadToken = 0;
 let radarMap = null; // active MapLibre instance — must be .remove()d or WebGL contexts leak
 
-function destroyRadarMap() {
+// The one way to tear the radar down: timers first (they call into the map),
+// then the token so any in-flight loadRadar gives up, then the map itself.
+function stopRadar() {
+    if (radarInterval) { clearInterval(radarInterval); radarInterval = null; }
+    if (radarPreloadTimer) { clearTimeout(radarPreloadTimer); radarPreloadTimer = null; }
+    radarLoadToken++;
     if (radarMap) {
         try { radarMap.remove(); } catch { /* context already lost */ }
         radarMap = null;
@@ -2525,9 +2551,7 @@ function destroyRadarMap() {
 }
 
 function renderRadar(lat, lon) {
-    if (radarInterval) { clearInterval(radarInterval); radarInterval = null; }
-    if (radarPreloadTimer) { clearTimeout(radarPreloadTimer); radarPreloadTimer = null; }
-    destroyRadarMap();
+    stopRadar();
 
     const section = document.getElementById('radar-section');
     // Check if location is within NWS radar coverage (US territories)
@@ -2579,9 +2603,7 @@ function renderRadar(lat, lon) {
     loadRadar(lat, lon);
 
     document.getElementById('radar-refresh').addEventListener('click', () => {
-        if (radarInterval) { clearInterval(radarInterval); radarInterval = null; }
-        if (radarPreloadTimer) { clearTimeout(radarPreloadTimer); radarPreloadTimer = null; }
-        destroyRadarMap();
+        stopRadar();
         document.getElementById('radar-container').innerHTML = `<div class="loading" style="color:#9ca3af;">${t('refreshingRadar')}</div>`;
         document.getElementById('radar-time').textContent = '';
         loadRadar(lat, lon);
@@ -2680,7 +2702,9 @@ async function loadRadar(lat, lon) {
         }
 
         wireRadarPlayback(frames, nowIndex, futureFrames.length > 0, engine);
-    } catch {
+    } catch (err) {
+        if (myToken !== radarLoadToken) return; // a newer load owns the container
+        console.warn('radar:', err?.message || err);
         document.getElementById('radar-container').innerHTML =
             `<div style="text-align:center;padding:2rem;color:#9ca3af;">${t('radarUnavailable')}</div>`;
     }
@@ -2942,6 +2966,12 @@ async function createVectorRadar(container, lat, lon, frames, nowIndex) {
         load(idx) {
             map.setLayoutProperty(`radar-${idx}`, 'visibility', 'visible');
         },
+        // True once the frame's tiles are in (or failed). Only meaningful after
+        // a render has passed since load(idx): MapLibre reports a source that
+        // was hidden at the last render as loaded.
+        ready(idx) {
+            return map.isSourceLoaded(`radar-${idx}`);
+        },
     };
 }
 
@@ -2988,21 +3018,8 @@ function createRasterRadar(container, lat, lon, frames, nowIndex) {
                 img.alt = '';
                 img.style.cssText = 'width:100%;height:100%;display:block;';
                 img.dataset.retries = '0';
-                if (defer) {
-                    img.dataset.src = url; // loaded later by loadFrame
-                } else {
-                    img.src = url;
-                    img.onerror = function () {
-                        const tries = parseInt(this.dataset.retries || '0', 10);
-                        if (tries < 3) {
-                            this.dataset.retries = String(tries + 1);
-                            const sep = url.includes('?') ? '&' : '?';
-                            setTimeout(() => { this.src = url + sep + 'r=' + (tries + 1); }, 1000 * (tries + 1));
-                        } else {
-                            this.style.visibility = 'hidden';
-                        }
-                    };
-                }
+                if (defer) img.dataset.src = url; // loaded later by loadFrame
+                else img.src = url;               // retry handler attached after innerHTML
                 wrap.appendChild(img);
             }
         }
@@ -3047,19 +3064,20 @@ function createRasterRadar(container, lat, lon, frames, nowIndex) {
     // Attach error/retry handlers to eager-loaded tiles. Inline onerror
     // attributes were removed (CSP-friendly + safer). We do this after
     // innerHTML so newly-parsed <img> elements have the handler.
-    container.querySelectorAll('img[src]:not([data-src])').forEach(img => {
-        const original = img.src;
+    // Retry a failed tile up to 3 times, then hide it.
+    function retryOnError(img, src) {
         img.onerror = function () {
             const tries = parseInt(this.dataset.retries || '0', 10);
             if (tries < 3) {
                 this.dataset.retries = String(tries + 1);
-                const sep = original.includes('?') ? '&' : '?';
-                setTimeout(() => { this.src = original + sep + 'r=' + (tries + 1); }, 1000 * (tries + 1));
+                const sep = src.includes('?') ? '&' : '?';
+                setTimeout(() => { this.src = src + sep + 'r=' + (tries + 1); }, 1000 * (tries + 1));
             } else {
                 this.style.visibility = 'hidden';
             }
         };
-    });
+    }
+    container.querySelectorAll('img[src]:not([data-src])').forEach(img => retryOnError(img, img.src));
 
     const allFrameEls = container.querySelectorAll('.radar-frame');
 
@@ -3067,17 +3085,9 @@ function createRasterRadar(container, lat, lon, frames, nowIndex) {
     function loadFrame(frameEl) {
         frameEl.querySelectorAll('img[data-src]').forEach(img => {
             const src = img.dataset.src;
+            retryOnError(img, src);
             img.src = src;
             img.removeAttribute('data-src');
-            img.dataset.retries = '0';
-            img.onerror = function () {
-                const tries = parseInt(this.dataset.retries || '0', 10);
-                if (tries < 3) {
-                    this.dataset.retries = String(tries + 1);
-                    const sep = src.includes('?') ? '&' : '?';
-                    setTimeout(() => { this.src = src + sep + 'r=' + (tries + 1); }, 1000 * (tries + 1));
-                } else { this.style.visibility = 'hidden'; }
-            };
         });
     }
 
@@ -3090,6 +3100,9 @@ function createRasterRadar(container, lat, lon, frames, nowIndex) {
         },
         load(idx) {
             loadFrame(allFrameEls[idx]);
+        },
+        ready(idx) {
+            return [...allFrameEls[idx].querySelectorAll('img')].every(img => img.complete);
         },
     };
 }
@@ -3177,10 +3190,21 @@ function wireRadarPlayback(frames, nowIndex, hasFuture, engine) {
     // Preload all frames sequentially with a small delay.
     // Track the timer so we can cancel on re-render (avoids leaking
     // detached tile loads across location/theme changes).
+    // Frames whose tiles have been asked for. request() returns false on the
+    // call that asks, so a frame is only trusted as ready on a later tick
+    // (see the vector engine's ready()).
+    const requested = new Set([nowIndex]);
+    function request(idx) {
+        if (requested.has(idx)) return true;
+        requested.add(idx);
+        engine.load(idx);
+        return false;
+    }
+
     let preloadIdx = 0;
     function preloadNext() {
         if (preloadIdx >= frames.length) return;
-        engine.load(preloadIdx);
+        request(preloadIdx);
         preloadIdx++;
         radarPreloadTimer = setTimeout(preloadNext, 300);
     }
@@ -3199,13 +3223,22 @@ function wireRadarPlayback(frames, nowIndex, hasFuture, engine) {
     }
 
     let firstLoop = true;
+    let startAt = null; // frame the next tick should jump to (first press of play)
+    let heldMs = 0;     // how long playback has waited on a frame that is still loading
 
     function startAnimation() {
         if (radarInterval) clearInterval(radarInterval);
         const speed = firstLoop ? speeds[3] : speeds[speedIdx]; // 2x on first loop
         radarInterval = setInterval(() => {
             if (paused) return;
-            const next = (currentFrame + 1) % frames.length;
+            const next = startAt ?? (currentFrame + 1) % frames.length;
+            // Stay on the current frame until the next one's tiles are in, so
+            // playback never shows an empty frame. Give up waiting after 3 s.
+            const ready = request(next) && engine.ready(next);
+            request((next + 1) % frames.length);
+            if (!ready && (heldMs += speed) < 3000) return;
+            heldMs = 0;
+            startAt = null;
             setFrame(next);
             // After completing first loop, switch to user's speed
             if (firstLoop && currentFrame === frames.length - 1) {
@@ -3237,7 +3270,7 @@ function wireRadarPlayback(frames, nowIndex, hasFuture, engine) {
         // frame and kick off the deferred preload so the user sees the full
         // past → now → future loop from the beginning.
         if (!paused && preloadIdx === 0 && frames.length > 0) {
-            setFrame(0);
+            startAt = 0; // the tick jumps there once frame 0 has loaded
             preloadNext();
         }
     });
@@ -3255,6 +3288,7 @@ function wireRadarPlayback(frames, nowIndex, hasFuture, engine) {
 
         function pauseForScrub() {
             paused = true;
+            startAt = null;
             if (pauseBtn) {
                 pauseBtn.textContent = '▶';
                 pauseBtn.title = t('playRadar');
@@ -3550,8 +3584,10 @@ async function fetchAllWeatherData(lat, lon, country, region) {
     const myToken = ++weatherLoadToken;
     _lastLat = lat;
     _lastLon = lon;
-    _lastCountry = country || _lastCountry || '';
-    _lastRegion = region || _lastRegion || '';
+    // No fallback to the previous values: a geolocated fix has no country, and
+    // keeping the last city's would send its alerts to the wrong service.
+    _lastCountry = country || '';
+    _lastRegion = region || '';
     _lastPickedLocation = {
         lat,
         lon,
@@ -3569,7 +3605,7 @@ async function fetchAllWeatherData(lat, lon, country, region) {
     document.getElementById('details-section').innerHTML = '';
     document.getElementById('hourly-section').innerHTML = '';
     document.getElementById('daily-section').innerHTML = '';
-    destroyRadarMap();
+    stopRadar();
     document.getElementById('radar-section').innerHTML = `<h2>${t('radar')}</h2><div class="loading">${t('loading')}</div>`;
     document.getElementById('sun-section').innerHTML = '';
     document.getElementById('moon-section').innerHTML = '';
@@ -3907,6 +3943,7 @@ if (refreshBtn) refreshBtn.addEventListener('click', () => refreshWeather({ user
 
 function maybeAutoRefresh() {
     renderFreshness();
+    if (weatherView.hidden) return; // on the home screen: nothing to refresh
     if (_lastFetchTime !== null && _lastLat !== null &&
         Date.now() - _lastFetchTime >= AUTO_REFRESH_AGE_MS) {
         refreshWeather();

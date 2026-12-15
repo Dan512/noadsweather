@@ -198,6 +198,13 @@ TRANSLATIONS.sv = {
         refreshingRadar: 'Uppdaterar radar...',
         radarUnavailable: 'Radar ej tillgänglig',
         pollenDataUnavailable: 'Pollendata ej tillgänglig för denna plats',
+        pollenGrass: 'Gräs',
+        pollenBirch: 'Björk',
+        pollenRagweed: 'Malörtsambrosia',
+        pollenAlder: 'Al',
+        pollenOlive: 'Oliv',
+        pollenMugwort: 'Gråbo',
+        pollenNone: 'Inget betydande pollen upptäckt',
 
         // Astronomy labels
         sunrise: 'Soluppgång',

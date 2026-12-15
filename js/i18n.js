@@ -210,6 +210,13 @@ const TRANSLATIONS = {
         refreshingRadar: 'Refreshing radar...',
         radarUnavailable: 'Radar unavailable',
         pollenDataUnavailable: 'Pollen data unavailable for this location',
+        pollenGrass: 'Grass',
+        pollenBirch: 'Birch',
+        pollenRagweed: 'Ragweed',
+        pollenAlder: 'Alder',
+        pollenOlive: 'Olive',
+        pollenMugwort: 'Mugwort',
+        pollenNone: 'No significant pollen detected',
 
         // Astronomy section labels
         sunrise: 'Sunrise',

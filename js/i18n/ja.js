@@ -198,6 +198,13 @@ TRANSLATIONS.ja = {
         refreshingRadar: 'レーダー更新中...',
         radarUnavailable: 'レーダー利用不可',
         pollenDataUnavailable: 'この地域の花粉データは利用できません',
+        pollenGrass: 'イネ科',
+        pollenBirch: 'シラカバ',
+        pollenRagweed: 'ブタクサ',
+        pollenAlder: 'ハンノキ',
+        pollenOlive: 'オリーブ',
+        pollenMugwort: 'ヨモギ',
+        pollenNone: '目立った花粉は検出されていません',
 
         // Astronomy labels
         sunrise: '日の出',

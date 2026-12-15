@@ -198,6 +198,13 @@ TRANSLATIONS.pl = {
         refreshingRadar: 'Odświeżanie radaru...',
         radarUnavailable: 'Radar niedostępny',
         pollenDataUnavailable: 'Dane o pyłkach niedostępne dla tej lokalizacji',
+        pollenGrass: 'Trawy',
+        pollenBirch: 'Brzoza',
+        pollenRagweed: 'Ambrozja',
+        pollenAlder: 'Olsza',
+        pollenOlive: 'Oliwka',
+        pollenMugwort: 'Bylica',
+        pollenNone: 'Nie wykryto znaczącego stężenia pyłków',
 
         // Astronomy labels
         sunrise: 'Wschód słońca',

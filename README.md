@@ -24,14 +24,14 @@ Weather websites are some of the most bloated pages on the internet. A typical w
 - Bookmarkable URLs with direct lat/lon for instant loading
 - Installable as a PWA (Progressive Web App)
 - International postal code support (60+ countries)
-- Zero cookies, zero tracking, zero analytics
+- Zero cookies, zero tracking, no third-party analytics (only an anonymous visit counter, described on the privacy page)
 
 ## Tech Stack
 
 - **Frontend:** Plain HTML, CSS, vanilla JavaScript — no frameworks, no bundler, no npm dependencies at runtime
 - **Hosting:** GitHub Pages (free)
 - **Weather data:** [Open-Meteo API](https://open-meteo.com/) (paid API Standard plan), requested through the pollen-proxy Cloud Run function so the key stays server-side; the browser falls back to the free API if the proxy fails
-- **Radar:** [RainViewer API](https://www.rainviewer.com/api.html) (free) + [CartoDB](https://carto.com/basemaps/) map tiles
+- **Radar:** [RainViewer API](https://www.rainviewer.com/api.html) (free) + NoAdsRadar forecast frames, on a [MapLibre](https://maplibre.org/) map with [OpenFreeMap](https://openfreemap.org/) tiles (CartoDB raster tiles as the fallback)
 - **Alerts:** [NWS API](https://www.weather.gov/documentation/services-web-api) (free, US only)
 - **Air quality:** [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) (free)
 - **Pollen:** [Google Pollen API](https://developers.google.com/maps/documentation/pollen) via Cloud Run proxy
@@ -73,11 +73,11 @@ index.html          — Single-page app entry; also the template used by build-c
 privacy.html        — Standalone privacy page
 about/              — Standalone about page
 css/style.css       — All styles with CSS custom properties for theming
-js/app.js           — All application logic (~3362 lines)
+js/app.js           — All application logic
 js/i18n.js          — i18n core: helpers + English translations (the fallback)
 js/i18n/            — Per-language translation files (14), loaded on demand
 fonts/, img/        — Static assets
-scripts/            — build-cities.js, fetch-climate.js, cities.json, climate-data.json
+scripts/            — build-cities.js, fetch-climate.js, test.js, cities.json, climate-data.json
 cities/             — generated city pages (committed)
 alerts-proxy/       — Cloud Run proxy for NWS alerts
 pollen-proxy/       — Cloud Run proxy for Google Pollen API

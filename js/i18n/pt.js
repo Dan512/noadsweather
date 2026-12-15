@@ -198,6 +198,13 @@ TRANSLATIONS.pt = {
         refreshingRadar: 'Atualizando radar...',
         radarUnavailable: 'Radar indisponível',
         pollenDataUnavailable: 'Dados de pólen indisponíveis para esta localização',
+        pollenGrass: 'Gramíneas',
+        pollenBirch: 'Bétula',
+        pollenRagweed: 'Ambrósia',
+        pollenAlder: 'Amieiro',
+        pollenOlive: 'Oliveira',
+        pollenMugwort: 'Artemísia',
+        pollenNone: 'Nenhum pólen significativo detectado',
 
         // Astronomy labels
         sunrise: 'Nascer do sol',

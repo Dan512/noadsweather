@@ -198,6 +198,13 @@ TRANSLATIONS.it = {
         refreshingRadar: 'Aggiornamento radar...',
         radarUnavailable: 'Radar non disponibile',
         pollenDataUnavailable: 'Dati polline non disponibili per questa località',
+        pollenGrass: 'Graminacee',
+        pollenBirch: 'Betulla',
+        pollenRagweed: 'Ambrosia',
+        pollenAlder: 'Ontano',
+        pollenOlive: 'Olivo',
+        pollenMugwort: 'Artemisia',
+        pollenNone: 'Nessun polline significativo rilevato',
 
         // Astronomy labels
         sunrise: 'Alba',

@@ -198,6 +198,13 @@ TRANSLATIONS.ar = {
         refreshingRadar: 'جاري تحديث الرادار...',
         radarUnavailable: 'الرادار غير متاح',
         pollenDataUnavailable: 'بيانات حبوب اللقاح غير متاحة لهذا الموقع',
+        pollenGrass: 'العشب',
+        pollenBirch: 'البتولا',
+        pollenRagweed: 'الرجيد',
+        pollenAlder: 'جار الماء',
+        pollenOlive: 'الزيتون',
+        pollenMugwort: 'الشيح',
+        pollenNone: 'لم يُرصد حبوب لقاح تُذكر',
 
         // Astronomy labels
         sunrise: 'شروق الشمس',

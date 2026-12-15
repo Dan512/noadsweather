@@ -198,6 +198,13 @@ TRANSLATIONS.hi = {
         refreshingRadar: 'रडार ताज़ा हो रहा है...',
         radarUnavailable: 'रडार उपलब्ध नहीं',
         pollenDataUnavailable: 'इस स्थान के लिए पराग डेटा उपलब्ध नहीं',
+        pollenGrass: 'घास',
+        pollenBirch: 'बर्च',
+        pollenRagweed: 'रैगवीड',
+        pollenAlder: 'एल्डर',
+        pollenOlive: 'जैतून',
+        pollenMugwort: 'मगवर्ट',
+        pollenNone: 'कोई उल्लेखनीय पराग नहीं मिला',
 
         // Astronomy labels
         sunrise: 'सूर्योदय',

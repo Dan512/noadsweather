@@ -198,6 +198,13 @@ TRANSLATIONS.nl = {
         refreshingRadar: 'Radar verversen...',
         radarUnavailable: 'Radar niet beschikbaar',
         pollenDataUnavailable: 'Pollengegevens niet beschikbaar voor deze locatie',
+        pollenGrass: 'Gras',
+        pollenBirch: 'Berk',
+        pollenRagweed: 'Ambrosia',
+        pollenAlder: 'Els',
+        pollenOlive: 'Olijf',
+        pollenMugwort: 'Bijvoet',
+        pollenNone: 'Geen noemenswaardige pollen gedetecteerd',
 
         // Astronomy labels
         sunrise: 'Zonsopkomst',

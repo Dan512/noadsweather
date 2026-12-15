@@ -35,7 +35,8 @@ function cacheSet(key, data) {
 }
 
 function titleCase(s) {
-    return (s || '').replace(/\b\w/g, c => c.toUpperCase());
+    // Not \b\w: that treats accented letters as word breaks ("MéTéO").
+    return (s || '').replace(/(^|\s)\p{L}/gu, c => c.toUpperCase());
 }
 
 // Dedupe by (event + description), then keep only the most recent

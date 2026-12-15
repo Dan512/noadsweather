@@ -198,6 +198,13 @@ TRANSLATIONS.ko = {
         refreshingRadar: '레이더 새로 고침 중...',
         radarUnavailable: '레이더 사용 불가',
         pollenDataUnavailable: '이 위치에 대한 꽃가루 데이터를 사용할 수 없습니다',
+        pollenGrass: '잔디',
+        pollenBirch: '자작나무',
+        pollenRagweed: '돼지풀',
+        pollenAlder: '오리나무',
+        pollenOlive: '올리브',
+        pollenMugwort: '쑥',
+        pollenNone: '유의미한 꽃가루가 감지되지 않았습니다',
 
         // Astronomy labels
         sunrise: '일출',

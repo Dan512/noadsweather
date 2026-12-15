@@ -198,6 +198,13 @@ TRANSLATIONS.fr = {
         refreshingRadar: 'Actualisation du radar...',
         radarUnavailable: 'Radar indisponible',
         pollenDataUnavailable: 'Données de pollen indisponibles pour cet emplacement',
+        pollenGrass: 'Graminées',
+        pollenBirch: 'Bouleau',
+        pollenRagweed: 'Ambroisie',
+        pollenAlder: 'Aulne',
+        pollenOlive: 'Olivier',
+        pollenMugwort: 'Armoise',
+        pollenNone: 'Aucun pollen significatif détecté',
 
         // Astronomy section labels
         sunrise: 'Lever du soleil',

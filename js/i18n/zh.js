@@ -198,6 +198,13 @@ TRANSLATIONS.zh = {
         refreshingRadar: '雷达刷新中...',
         radarUnavailable: '雷达不可用',
         pollenDataUnavailable: '该位置花粉数据不可用',
+        pollenGrass: '禾草',
+        pollenBirch: '桦树',
+        pollenRagweed: '豚草',
+        pollenAlder: '桤木',
+        pollenOlive: '橄榄',
+        pollenMugwort: '艾蒿',
+        pollenNone: '未检测到明显花粉',
 
         // Astronomy labels
         sunrise: '日出',

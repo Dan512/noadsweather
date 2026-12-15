@@ -29,6 +29,25 @@ function isAllowedRequest(req) {
     return false;
 }
 
+// The Origin gate is only a header, which any script can send. So the paid
+// Open-Meteo key buys nothing but the query shape the site itself sends: known
+// parameters, one location, bounded size. A list of locations in one request
+// would bill as many calls and fill the cache with huge answers.
+const FORECAST_PARAMS = new Set(['latitude', 'longitude', 'current', 'hourly', 'daily',
+    'temperature_unit', 'wind_speed_unit', 'precipitation_unit', 'pressure_unit',
+    'timezone', 'forecast_days']);
+
+function isForecastQuery(params) {
+    const keys = [...params.keys()];
+    const oneNumber = v => v.trim() !== '' && Number.isFinite(Number(v)); // "1,2" is NaN
+    return keys.length === new Set(keys).size
+        && keys.every(k => FORECAST_PARAMS.has(k))
+        && oneNumber(params.get('latitude') || '')
+        && oneNumber(params.get('longitude') || '')
+        && Number(params.get('forecast_days') || 7) <= 16
+        && String(params).length <= 1500;
+}
+
 function cacheSet(key, data) {
     // Evict oldest (insertion order) if at capacity
     if (CACHE.size >= MAX_CACHE_ENTRIES && !CACHE.has(key)) {
@@ -63,6 +82,7 @@ functions.http('pollenProxy', async (req, res) => {
         const params = new URL(req.originalUrl || req.url, 'http://localhost').searchParams;
         params.delete('type');
         params.delete('apikey');
+        if (!isForecastQuery(params)) { res.status(400).json({ error: 'Unsupported forecast query' }); return; }
         const cacheKey = `forecast:${params}`;
         const cached = CACHE.get(cacheKey);
         // These two lines feed the forecast_cache_hit / forecast_cache_miss log-based metrics.

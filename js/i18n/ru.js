@@ -198,6 +198,13 @@ TRANSLATIONS.ru = {
         refreshingRadar: 'Обновление радара...',
         radarUnavailable: 'Радар недоступен',
         pollenDataUnavailable: 'Данные о пыльце недоступны для этого места',
+        pollenGrass: 'Злаки',
+        pollenBirch: 'Берёза',
+        pollenRagweed: 'Амброзия',
+        pollenAlder: 'Ольха',
+        pollenOlive: 'Олива',
+        pollenMugwort: 'Полынь',
+        pollenNone: 'Значимой пыльцы не обнаружено',
 
         // Astronomy labels
         sunrise: 'Восход',

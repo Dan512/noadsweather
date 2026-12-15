@@ -5,7 +5,7 @@ Thanks for your interest in contributing! This project is intentionally simple â
 ## Principles
 
 - **No bloat.** Every byte matters. No frameworks, no runtime npm packages, no bundlers.
-- **No tracking.** No analytics, no cookies, no fingerprinting. Ever.
+- **No tracking.** No third-party analytics, no cookies, no fingerprinting. Ever.
 - **Free APIs only.** All weather data must come from free, no-API-key-required sources (except the pollen proxy for Non-EU locations, which keeps the key server-side).
 - **Fast.** The site should load in under 1 second on any connection.
 - **Privacy first.** No user data is collected, stored, or transmitted beyond what's needed to fetch weather.
@@ -56,7 +56,7 @@ node scripts/build-cities.js
 
 ## Testing
 
-There's no test suite (yet). Test manually:
+Run `node scripts/test.js` (syntax check plus the search parser). Then test manually:
 - Search a US city and zip code
 - Search an international city and postal code
 - Toggle dark mode
