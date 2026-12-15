@@ -70,8 +70,18 @@ function testForecastQuery() {
     assert(!isForecastQuery(bad('hourly', 'x'.repeat(2000))), 'oversized queries must be rejected');
 }
 
+// 4. Alert text: hard-wrapped lines join, paragraphs and bullets stay
+function testAlertText() {
+    const unwrap = new Function(slice(app, 'function unwrapAlertText', 'function renderAlerts') + '; return unwrapAlertText;')();
+    assert.strictEqual(
+        unwrap('* WHERE...A portion of south central Texas, including parts of the\nI-35 corridor.\n\n* WHEN...From 3 AM\nto 8 AM.\n* IMPACTS...Frost.\n  Fld Stg 12\n'),
+        '* WHERE...A portion of south central Texas, including parts of the I-35 corridor.\n\n* WHEN...From 3 AM to 8 AM.\n* IMPACTS...Frost.\n  Fld Stg 12');
+    assert.strictEqual(unwrap(undefined), '');
+}
+
 (async () => {
     await testSearch();
     testForecastQuery();
+    testAlertText();
     console.log('All tests passed.');
 })().catch(err => { console.error(err); process.exit(1); });

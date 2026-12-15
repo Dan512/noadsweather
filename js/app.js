@@ -2426,6 +2426,14 @@ function saveDismissedAlerts(map) {
     catch (e) { /* quota exceeded / private mode — dismissal just won't persist */ }
 }
 
+// Alert text arrives hard-wrapped at ~69 characters. Join those lines so the
+// browser wraps them; keep blank lines and lines that start a bullet.
+// ponytail: indented or bulleted lines stay as they are; a table with plain
+// unindented rows would be joined. Revisit if a river-stage table looks wrong.
+function unwrapAlertText(text) {
+    return (text || '').trim().replace(/\r/g, '').replace(/([^\n])\n(?![\s*•-]|\d+\.\s)/g, '$1 ');
+}
+
 function renderAlerts(alerts) {
     const section = document.getElementById('alerts-section');
     if (!alerts || alerts.length === 0) {
@@ -2447,7 +2455,7 @@ function renderAlerts(alerts) {
         const p = alert.properties;
         const event = escapeHtml(p.event);
         const headline = escapeHtml(p.headline || '');
-        const descRaw = (p.description || '').trim();
+        const descRaw = unwrapAlertText(p.description);
         // Full text to translate = event + headline + description
         const fullText = [p.event, p.headline, descRaw].filter(Boolean).join('\n\n');
         const translateLink = buildTranslateLink(fullText);
