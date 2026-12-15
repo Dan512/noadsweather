@@ -1402,7 +1402,8 @@ async function fetchProxyAlerts(lat, lon, country, region) {
         });
         if (!res.ok) return [];
         const data = await res.json();
-        return data.features || [];
+        // Marked so renderAlerts can show the credit OpenWeather's licence asks for.
+        return (data.features || []).map(f => ({ ...f, openWeather: true }));
     } catch {
         return [];
     }
@@ -2507,6 +2508,10 @@ function renderAlerts(alerts) {
         `;
         }
     }
+    // Wording is the one OpenWeather requires, so it is not translated.
+    if (visible.some(a => a.openWeather)) {
+        html += `<div style="font-size:0.75rem;margin-top:0.5rem;opacity:0.85;">Weather data provided by <a href="https://openweathermap.org/" target="_blank" rel="noopener" style="color:inherit;">OpenWeather</a></div>`;
+    }
     section.innerHTML = html;
 
     // Hide preview when details is opened (so we don't show both)
@@ -2974,6 +2979,10 @@ async function createVectorRadar(container, lat, lon, frames, nowIndex) {
         load(idx) {
             map.setLayoutProperty(`radar-${idx}`, 'visibility', 'visible');
         },
+        // A hidden layer fetches no tiles when the map moves.
+        unload(idx) {
+            map.setLayoutProperty(`radar-${idx}`, 'visibility', 'none');
+        },
         // True once the frame's tiles are in (or failed). Only meaningful after
         // a render has passed since load(idx): MapLibre reports a source that
         // was hidden at the last render as loaded.
@@ -3208,6 +3217,18 @@ function wireRadarPlayback(frames, nowIndex, hasFuture, engine) {
         engine.load(idx);
         return false;
     }
+
+    // Every loaded frame re-fetches its tiles when the map moves: 13 past
+    // frames per zoom step goes past RainViewer's 500 tiles/min and it answers
+    // 429. So a move drops all frames but the one on screen; playback asks for
+    // the others again as it reaches them.
+    engine.map?.on('movestart', () => {
+        for (const idx of requested) {
+            if (idx === currentFrame) continue;
+            engine.unload(idx);
+            requested.delete(idx);
+        }
+    });
 
     let preloadIdx = 0;
     function preloadNext() {
