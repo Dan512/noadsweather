@@ -254,6 +254,7 @@ TRANSLATIONS.ru = {
         // Radar progress / forecast labels
         forecastLabel: 'ПРОГНОЗ',
         radarNow: 'СЕЙЧАС',
+        radarRateLimited: 'Часть плиток радара не загрузилась. Источник радара ограничивает частоту запросов. Они вернутся примерно через минуту.',
         slowerRadar: 'Медленнее',
         fasterRadar: 'Быстрее',
         radarZoomIn: 'Приблизить',

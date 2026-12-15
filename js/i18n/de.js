@@ -254,6 +254,7 @@ TRANSLATIONS.de = {
         // Radar progress / forecast labels
         forecastLabel: 'VORHERSAGE',
         radarNow: 'JETZT',
+        radarRateLimited: 'Einige Radarkacheln konnten nicht geladen werden. Die Radarquelle begrenzt die Abrufrate. In etwa einer Minute sind sie wieder da.',
         slowerRadar: 'Langsamer',
         fasterRadar: 'Schneller',
         radarZoomIn: 'Vergrößern',

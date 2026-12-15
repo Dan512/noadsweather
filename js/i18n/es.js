@@ -254,6 +254,7 @@ TRANSLATIONS.es = {
         // Radar progress / forecast labels
         forecastLabel: 'PRONÓSTICO',
         radarNow: 'AHORA',
+        radarRateLimited: 'Algunas teselas del radar no se pudieron cargar. La fuente del radar limita la velocidad de las solicitudes. Volverán en un minuto aproximadamente.',
         slowerRadar: 'Más lento',
         fasterRadar: 'Más rápido',
         radarZoomIn: 'Acercar',

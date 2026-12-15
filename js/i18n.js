@@ -266,6 +266,7 @@ const TRANSLATIONS = {
         // Radar progress / forecast labels
         forecastLabel: 'FORECAST',
         radarNow: 'NOW',
+        radarRateLimited: 'Some radar tiles could not load. The radar source limits how fast they can be requested. They should be back in about a minute.',
         slowerRadar: 'Slower',
         fasterRadar: 'Faster',
         radarZoomIn: 'Zoom in',

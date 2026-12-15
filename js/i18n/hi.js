@@ -254,6 +254,7 @@ TRANSLATIONS.hi = {
         // Radar progress / forecast labels
         forecastLabel: 'पूर्वानुमान',
         radarNow: 'अभी',
+        radarRateLimited: 'कुछ रडार टाइलें लोड नहीं हो सकीं। रडार स्रोत अनुरोधों की गति सीमित करता है। वे लगभग एक मिनट में वापस आ जाएँगी।',
         slowerRadar: 'धीमा',
         fasterRadar: 'तेज़',
         radarZoomIn: 'ज़ूम इन',

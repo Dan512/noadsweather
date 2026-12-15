@@ -2610,6 +2610,7 @@ function renderRadar(lat, lon) {
                 <div class="radar-progress-now-line"></div>
                 <div class="radar-progress-now-label">${t('radarNow')}</div>
             </div>
+        <div id="radar-notice" role="status" hidden style="font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;"></div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;margin-top:0.5rem;">
             <div id="radar-time" style="font-size:0.8rem;color:#6b7280;"></div>
             <div class="radar-controls">
@@ -3231,11 +3232,30 @@ function wireRadarPlayback(frames, nowIndex, hasFuture, engine) {
     // 429. So a move drops all frames but the one on screen; playback asks for
     // the others again as it reaches them.
     engine.map?.on('movestart', () => {
+        moving = true;
         for (const idx of requested) {
             if (idx === currentFrame) continue;
             engine.unload(idx);
             requested.delete(idx);
         }
+    });
+
+    // The loop holds still while the map moves, so frames do not load tiles
+    // for places the visitor only drags past.
+    let moving = false;
+    engine.map?.on('moveend', () => { moving = false; });
+
+    // RainViewer answers 429 without CORS headers, so the status is hidden from
+    // us: any failed RainViewer tile is taken as its rate limit.
+    let noticeTimer = null;
+    engine.map?.on('error', (e) => {
+        if (!String(e.error?.url).includes('rainviewer')) return;
+        const el = document.getElementById('radar-notice');
+        if (!el) return;
+        el.textContent = t('radarRateLimited');
+        el.hidden = false;
+        clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(() => { el.hidden = true; }, 60000);
     });
 
     let preloadIdx = 0;
@@ -3280,7 +3300,7 @@ function wireRadarPlayback(frames, nowIndex, hasFuture, engine) {
         if (radarInterval) clearInterval(radarInterval);
         const speed = firstLoop ? speeds[3] : speeds[speedIdx]; // 2x on first loop
         radarInterval = setInterval(() => {
-            if (paused) return;
+            if (paused || moving) return;
             const next = startAt ?? (currentFrame + 1) % (lastFrame + 1);
             // Stay on the current frame until the next one's tiles are in, so
             // playback never shows an empty frame. Give up waiting after 3 s.

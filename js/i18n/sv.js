@@ -254,6 +254,7 @@ TRANSLATIONS.sv = {
         // Radar progress / forecast labels
         forecastLabel: 'PROGNOS',
         radarNow: 'NU',
+        radarRateLimited: 'Vissa radarrutor kunde inte laddas. Radarkällan begränsar hur snabbt de kan hämtas. De är tillbaka om ungefär en minut.',
         slowerRadar: 'Långsammare',
         fasterRadar: 'Snabbare',
         radarZoomIn: 'Zooma in',

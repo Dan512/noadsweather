@@ -254,6 +254,7 @@ TRANSLATIONS.nl = {
         // Radar progress / forecast labels
         forecastLabel: 'VOORSPELLING',
         radarNow: 'NU',
+        radarRateLimited: 'Sommige radartegels konden niet worden geladen. De radarbron beperkt hoe snel ze kunnen worden opgevraagd. Over ongeveer een minuut zijn ze terug.',
         slowerRadar: 'Langzamer',
         fasterRadar: 'Sneller',
         radarZoomIn: 'Inzoomen',

@@ -254,6 +254,7 @@ TRANSLATIONS.it = {
         // Radar progress / forecast labels
         forecastLabel: 'PREVISIONE',
         radarNow: 'ORA',
+        radarRateLimited: 'Alcune tessere del radar non sono state caricate. La fonte del radar limita la frequenza delle richieste. Torneranno tra circa un minuto.',
         slowerRadar: 'Più lento',
         fasterRadar: 'Più veloce',
         radarZoomIn: 'Ingrandisci',

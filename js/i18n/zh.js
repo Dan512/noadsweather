@@ -254,6 +254,7 @@ TRANSLATIONS.zh = {
         // Radar progress / forecast labels
         forecastLabel: '预报',
         radarNow: '现在',
+        radarRateLimited: '部分雷达图块未能加载。雷达数据源限制了请求频率。大约一分钟后会恢复。',
         slowerRadar: '较慢',
         fasterRadar: '较快',
         radarZoomIn: '放大',

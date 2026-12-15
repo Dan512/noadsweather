@@ -254,6 +254,7 @@ TRANSLATIONS.pl = {
         // Radar progress / forecast labels
         forecastLabel: 'PROGNOZA',
         radarNow: 'TERAZ',
+        radarRateLimited: 'Nie udało się wczytać części kafelków radaru. Źródło radaru ogranicza częstotliwość zapytań. Wrócą za około minutę.',
         slowerRadar: 'Wolniej',
         fasterRadar: 'Szybciej',
         radarZoomIn: 'Powiększ',

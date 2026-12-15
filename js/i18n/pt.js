@@ -254,6 +254,7 @@ TRANSLATIONS.pt = {
         // Radar progress / forecast labels
         forecastLabel: 'PREVISÃO',
         radarNow: 'AGORA',
+        radarRateLimited: 'Alguns blocos do radar não puderam ser carregados. A fonte do radar limita a frequência dos pedidos. Devem voltar em cerca de um minuto.',
         slowerRadar: 'Mais lento',
         fasterRadar: 'Mais rápido',
         radarZoomIn: 'Aproximar',

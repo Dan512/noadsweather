@@ -254,6 +254,7 @@ TRANSLATIONS.ko = {
         // Radar progress / forecast labels
         forecastLabel: '예보',
         radarNow: '지금',
+        radarRateLimited: '일부 레이더 타일을 불러오지 못했습니다. 레이더 제공처가 요청 속도를 제한합니다. 약 1분 후 다시 표시됩니다.',
         slowerRadar: '느리게',
         fasterRadar: '빠르게',
         radarZoomIn: '확대',

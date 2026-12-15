@@ -254,6 +254,7 @@ TRANSLATIONS.ar = {
         // Radar progress / forecast labels
         forecastLabel: 'توقعات',
         radarNow: 'الآن',
+        radarRateLimited: 'تعذّر تحميل بعض مربعات الرادار. مصدر الرادار يحدّ من سرعة الطلبات. ستعود خلال دقيقة تقريبًا.',
         slowerRadar: 'أبطأ',
         fasterRadar: 'أسرع',
         radarZoomIn: 'تكبير',

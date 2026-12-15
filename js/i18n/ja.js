@@ -254,6 +254,7 @@ TRANSLATIONS.ja = {
         // Radar progress / forecast labels
         forecastLabel: '予測',
         radarNow: '現在',
+        radarRateLimited: '一部のレーダータイルを読み込めませんでした。レーダーの提供元がリクエスト頻度を制限しています。約1分後に再表示されます。',
         slowerRadar: '遅く',
         fasterRadar: '速く',
         radarZoomIn: '拡大',

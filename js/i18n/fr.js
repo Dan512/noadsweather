@@ -254,6 +254,7 @@ TRANSLATIONS.fr = {
         // Radar progress / forecast labels
         forecastLabel: 'PRÉVISION',
         radarNow: 'MAINTENANT',
+        radarRateLimited: 'Certaines tuiles radar n’ont pas pu être chargées. La source radar limite le rythme des requêtes. Elles reviendront dans une minute environ.',
         slowerRadar: 'Plus lent',
         fasterRadar: 'Plus rapide',
         radarZoomIn: 'Zoom avant',
