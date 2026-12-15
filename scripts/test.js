@@ -79,9 +79,34 @@ function testAlertText() {
     assert.strictEqual(unwrap(undefined), '');
 }
 
+// 5. Alert source: NWS for the US, OpenWeather elsewhere, also with no country
+async function testAlertSource() {
+    // nws: what NWS answers. Returns which services were asked and the alerts.
+    const run = async (country, nws) => {
+        const asked = [];
+        const fetch = async url => {
+            const isNws = String(url).includes('weather.gov');
+            asked.push(isNws ? 'nws' : 'proxy');
+            if (isNws) return { ok: nws !== 400, json: async () => ({ features: nws }) };
+            return { ok: true, json: async () => ({ features: [{ properties: { event: 'Fog' } }] }) };
+        };
+        const fetchAlerts = new Function('fetch', 'ALERTS_PROXY_URL',
+            slice(app, 'async function fetchNWSAlerts', '// --- Render Functions') + '; return fetchAlerts;')(fetch, 'proxy');
+        const alerts = await fetchAlerts(1, 2, country, '');
+        return `${asked.join('+')}:${alerts.length}${alerts.some(a => a.openWeather) ? ':credit' : ''}`;
+    };
+    assert.strictEqual(await run('United States', []), 'nws:0');
+    assert.strictEqual(await run('United States', 400), 'nws:0');    // NWS down: no alerts, no crash
+    assert.strictEqual(await run('', [{}]), 'nws:1');                // My location in the US
+    assert.strictEqual(await run('', []), 'nws:0');                  // quiet US day: OpenWeather not asked
+    assert.strictEqual(await run('', 400), 'nws+proxy:1:credit');    // My location abroad
+    assert.strictEqual(await run('Spain', []), 'proxy:1:credit');
+}
+
 (async () => {
     await testSearch();
     testForecastQuery();
     testAlertText();
+    await testAlertSource();
     console.log('All tests passed.');
 })().catch(err => { console.error(err); process.exit(1); });

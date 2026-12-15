@@ -1385,11 +1385,11 @@ async function fetchNWSAlerts(lat, lon) {
             `https://api.weather.gov/alerts/active?point=${lat},${lon}`,
             { headers: { 'User-Agent': 'NoAdsWeather (noadsweather.com)' } }
         );
-        if (!res.ok) return [];
+        if (!res.ok) return null;
         const data = await res.json();
         return data.features || [];
     } catch {
-        return [];
+        return null;
     }
 }
 
@@ -1410,12 +1410,13 @@ async function fetchProxyAlerts(lat, lon, country, region) {
 }
 
 async function fetchAlerts(lat, lon, country, region) {
-    if (country === 'United States') return fetchNWSAlerts(lat, lon);
-    // "My location" has no country. Ask NWS first: it has the full text for US
-    // points and nothing for the rest of the world.
+    // fetchNWSAlerts gives null when NWS refuses the point (400 outside the US)
+    // or cannot be reached, and a list, maybe empty, for a US point.
+    if (country === 'United States') return (await fetchNWSAlerts(lat, lon)) ?? [];
+    // "My location" has no country. Ask NWS first and trust any list it gives.
     if (!country) {
         const alerts = await fetchNWSAlerts(lat, lon);
-        if (alerts.length) return alerts;
+        if (alerts) return alerts;
     }
     return fetchProxyAlerts(lat, lon, country, region);
 }
@@ -3166,6 +3167,7 @@ function wireRadarPlayback(frames, nowIndex, hasFuture, engine) {
     // Start at "NOW" (boundary between past and future) so user sees current
     // conditions first, then watches the past → future loop.
     let currentFrame = nowIndex;
+    let lastFrame = frames.length - 1; // last frame playback may show
 
     // Wire the progress bar. Always visible when there are frames;
     // the NOW line + label only show when forecast frames exist.
@@ -3248,7 +3250,7 @@ function wireRadarPlayback(frames, nowIndex, hasFuture, engine) {
     // Single source of truth for switching to a frame.
     // Used by the animation tick AND the progress-bar scrub handler.
     function setFrame(idx) {
-        idx = Math.max(0, Math.min(frames.length - 1, idx));
+        idx = Math.max(0, Math.min(lastFrame, idx));
         if (idx === currentFrame) return;
         const prev = currentFrame;
         currentFrame = idx;
@@ -3256,6 +3258,19 @@ function wireRadarPlayback(frames, nowIndex, hasFuture, engine) {
         showFrameTime(frames[currentFrame]);
         updateProgressMarker(currentFrame);
     }
+
+    // The forecast tiles only cover the US. Past radar covers the world, so
+    // outside the US a forecast frame would show the rain vanishing. While the
+    // map is centered outside, playback and scrubbing stop at "now".
+    // ponytail: judged by the map center. Zoomed out, an edge of the view can
+    // still be outside coverage. Needs "no data" tiles from NoAdsRadar to fix.
+    if (hasFuture) engine.map?.on('moveend', () => {
+        const c = engine.map.getCenter();
+        const covered = inConusBounds(c.lat, c.lng);
+        lastFrame = covered ? frames.length - 1 : nowIndex;
+        if (futureBar) futureBar.style.opacity = covered ? '' : '0.1';
+        setFrame(currentFrame); // steps back to "now" if it was on a forecast frame
+    });
 
     let firstLoop = true;
     let startAt = null; // frame the next tick should jump to (first press of play)
@@ -3266,17 +3281,17 @@ function wireRadarPlayback(frames, nowIndex, hasFuture, engine) {
         const speed = firstLoop ? speeds[3] : speeds[speedIdx]; // 2x on first loop
         radarInterval = setInterval(() => {
             if (paused) return;
-            const next = startAt ?? (currentFrame + 1) % frames.length;
+            const next = startAt ?? (currentFrame + 1) % (lastFrame + 1);
             // Stay on the current frame until the next one's tiles are in, so
             // playback never shows an empty frame. Give up waiting after 3 s.
             const ready = request(next) && engine.ready(next);
-            request((next + 1) % frames.length);
+            request((next + 1) % (lastFrame + 1));
             if (!ready && (heldMs += speed) < 3000) return;
             heldMs = 0;
             startAt = null;
             setFrame(next);
             // After completing first loop, switch to user's speed
-            if (firstLoop && currentFrame === frames.length - 1) {
+            if (firstLoop && currentFrame === lastFrame) {
                 firstLoop = false;
                 startAnimation();
             }
