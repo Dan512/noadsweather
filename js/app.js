@@ -2848,7 +2848,10 @@ async function createVectorRadar(container, lat, lon, frames, nowIndex) {
     // between z6.4 and z6.9, so MapLibre requests z7–z8 radar tiles —
     // inside NoAdsRadar's z5–z9 coverage.
     const width = container.clientWidth || 400;
-    const zoom = Math.log2(width) - 2;
+    const defaultZoom = Math.log2(width) - 2;
+    // A returning visitor gets the zoom they last chose.
+    const savedZoom = parseFloat(localStorage.getItem('radarZoom'));
+    const zoom = savedZoom >= 4 && savedZoom <= 9 ? savedZoom : defaultZoom;
 
     // Drag and zoom, with cooperative gestures so the map never traps page
     // scrolling: on phones one finger scrolls the page and two move the map;
@@ -2894,8 +2897,11 @@ async function createVectorRadar(container, lat, lon, frames, nowIndex) {
             recenter.className = 'maplibregl-ctrl maplibregl-ctrl-group';
             const label = escapeHtml(t('radarRecenter'));
             recenter.innerHTML = `<button type="button" title="${label}" aria-label="${label}"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg></button>`;
-            recenter.firstElementChild.addEventListener('click', () => map.easeTo({ center: [lon, lat], zoom }));
+            recenter.firstElementChild.addEventListener('click', () => map.easeTo({ center: [lon, lat], zoom: defaultZoom }));
             map.addControl({ onAdd: () => recenter, onRemove: () => recenter.remove() }, 'top-right');
+            map.on('zoomend', () => {
+                try { localStorage.setItem('radarZoom', map.getZoom().toFixed(2)); } catch { /* private mode */ }
+            });
         }
         const dot = document.createElement('div');
         dot.style.cssText = RADAR_DOT_STYLE;
@@ -4251,6 +4257,7 @@ document.getElementById('settings-revert').addEventListener('click', () => {
     localStorage.setItem('showClimate', 'true');
     localStorage.setItem('rememberLastCity', 'true');
     localStorage.setItem('alertsMinimized', 'false');
+    localStorage.removeItem('radarZoom');
     localStorage.removeItem('sectionPrefs');
     // Also un-dismiss any alerts the user hid — this is the escape hatch for
     // getting a dismissed alert back before it expires on its own.
