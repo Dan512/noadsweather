@@ -103,10 +103,29 @@ async function testAlertSource() {
     assert.strictEqual(await run('Spain', []), 'proxy:1:credit');
 }
 
+// 6. Reload guard: a reload within a minute reuses the saved forecast
+async function testReloadGuard() {
+    const store = {};
+    const localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+    let calls = 0;
+    // Each pageLoad() is a fresh page sharing the same browser storage.
+    const pageLoad = () => new Function('units', 'POLLEN_PROXY_URL', 'fetchForecastJson', 'localStorage',
+        slice(app, 'let _firstForecast', 'async function fetchForecastJson') + '; return fetchOpenMeteo;'
+    )({}, 'proxy', async () => ({ n: ++calls }), localStorage);
+    const page = pageLoad();
+    assert.deepStrictEqual(await page(1, 2), { n: 1 });
+    assert.deepStrictEqual(await page(1, 2), { n: 2 });       // Refresh on the same page: fetches
+    assert.deepStrictEqual(await pageLoad()(1, 2), { n: 2 }); // quick reload: reused
+    assert.deepStrictEqual(await pageLoad()(3, 4), { n: 3 }); // other place: fetches
+    store.lastForecast = store.lastForecast.replace(/"at":\d+/, '"at":1');
+    assert.deepStrictEqual(await pageLoad()(3, 4), { n: 4 }); // old copy: fetches
+}
+
 (async () => {
     await testSearch();
     testForecastQuery();
     testAlertText();
     await testAlertSource();
+    await testReloadGuard();
     console.log('All tests passed.');
 })().catch(err => { console.error(err); process.exit(1); });

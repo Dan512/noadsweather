@@ -1283,6 +1283,9 @@ function showLocationPicker(results) {
     });
 }
 
+// True until the first forecast fetch after a page load.
+let _firstForecast = true;
+
 async function fetchOpenMeteo(lat, lon) {
     const params = new URLSearchParams({
         latitude: lat,
@@ -1300,12 +1303,25 @@ async function fetchOpenMeteo(lat, lon) {
     // Our proxy holds the paid Open-Meteo key (reserved servers, and it works
     // for VPN servers Open-Meteo blocks). If the proxy is down or slow, ask the
     // free API directly; its error decides the message shown.
+    // A page reloaded within a minute reuses its last forecast. A screen that
+    // reloads every few seconds would otherwise ask the proxy every time. Only
+    // the first fetch after a page load may reuse: Refresh and city changes fetch.
+    const query = params.toString();
+    const reuse = _firstForecast;
+    _firstForecast = false;
     try {
-        return await fetchForecastJson(`${POLLEN_PROXY_URL}?type=forecast&${params}`, 10000);
+        const saved = JSON.parse(localStorage.getItem('lastForecast'));
+        if (reuse && saved.query === query && Math.abs(Date.now() - saved.at) < 60000) return saved.data;
+    } catch { }
+    let data;
+    try {
+        data = await fetchForecastJson(`${POLLEN_PROXY_URL}?type=forecast&${params}`, 10000);
     } catch (err) {
         console.warn('Forecast proxy failed, trying Open-Meteo directly:', err);
-        return fetchForecastJson(`https://api.open-meteo.com/v1/forecast?${params}`, 20000);
+        data = await fetchForecastJson(`https://api.open-meteo.com/v1/forecast?${params}`, 20000);
     }
+    try { localStorage.setItem('lastForecast', JSON.stringify({ query, at: Date.now(), data })); } catch { }
+    return data;
 }
 
 async function fetchForecastJson(url, timeoutMs) {
@@ -4258,6 +4274,7 @@ document.getElementById('settings-revert').addEventListener('click', () => {
     localStorage.setItem('rememberLastCity', 'true');
     localStorage.setItem('alertsMinimized', 'false');
     localStorage.removeItem('radarZoom');
+        localStorage.removeItem('lastForecast');
     localStorage.removeItem('sectionPrefs');
     // Also un-dismiss any alerts the user hid — this is the escape hatch for
     // getting a dismissed alert back before it expires on its own.
