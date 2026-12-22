@@ -944,8 +944,8 @@ function fetchTimeout(url, ms, opts) {
     return fetch(url, { ...opts, signal: controller.signal }).finally(() => clearTimeout(timer));
 }
 
-async function geocodeFetch(name) {
-    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=en&format=json`;
+async function geocodeFetch(name, count = 10) {
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=${count}&language=en&format=json`;
     const res = await fetchTimeout(url, 8000);
     if (!res.ok) throw new Error('Geocoding request failed');
     return res.json();
@@ -1012,37 +1012,37 @@ const POSTAL_PATTERNS = [
     { regex: /^(IM\d{1,2})$/i, country: 'im', name: 'Isle of Man' },                  // IM1
 ];
 
-// Irish Eircode routing keys → city names (for geocoding fallback since Zippopotam doesn't support Ireland)
+// Irish Eircode routing keys → town (Zippopotam doesn't support Ireland).
+// Source: https://en.wikipedia.org/wiki/List_of_Eircode_routing_areas_in_Ireland
+// Four towns use the name the geocoder knows: R21 (Muine Bheag), T45 (Little
+// Island), V23 (Caherciveen), W12 (Newbridge). Dublin keys are matched by regex.
 const EIRCODE_ROUTING = {
-    A41:'Letterkenny',A42:'Donegal',A45:'Kells',A63:'Navan',A67:'Navan',A75:'Drogheda',
-    A81:'Drogheda',A82:'Dundalk',A83:'Dundalk',A84:'Dundalk',A85:'Dundalk',A86:'Dundalk',
-    A91:'Galway',A92:'Drogheda',A94:'Blackrock',A96:'Glenageary',A98:'Bray',
-    C15:'Maynooth',D01:'Dublin 1',D02:'Dublin 2',D03:'Dublin 3',D04:'Dublin 4',
-    D05:'Dublin 5',D06:'Dublin 6',D06W:'Dublin 6W',D07:'Dublin 7',D08:'Dublin 8',
-    D09:'Dublin 9',D10:'Dublin 10',D11:'Dublin 11',D12:'Dublin 12',D13:'Dublin 13',
-    D14:'Dublin 14',D15:'Dublin 15',D16:'Dublin 16',D17:'Dublin 17',D18:'Dublin 18',
-    D20:'Dublin 20',D22:'Dublin 22',D24:'Dublin 24',E21:'Roscrea',E25:'Thurles',
-    E32:'Tipperary',E34:'Cashel',E41:'Portlaoise',E45:'Nenagh',E53:'Birr',
-    E91:'Carlow',F12:'Castlebar',F23:'Westport',F26:'Ballina',F28:'Claremorris',
-    F31:'Roscommon',F35:'Longford',F42:'Athlone',F45:'Ballinasloe',F52:'Tuam',
-    F56:'Clifden',F91:'Galway',F92:'Galway',F93:'Loughrea',F94:'Donegal',
-    H12:'Mullingar',H14:'Cavan',H16:'Virginia',H18:'Oldcastle',H23:'Carrickmacross',
-    H53:'Monaghan',H54:'Clones',H62:'Edenderry',H65:'Tullamore',H71:'Moate',
-    H91:'Galway',K32:'Swords',K34:'Skerries',K36:'Celbridge',K45:'Naas',
-    K56:'Athy',K67:'Newbridge',K78:'Kildare',N37:'Athlone',N39:'Moate',
-    N41:'Castlepollard',N91:'Longford',P12:'Cork',P14:'Cork',P17:'Cobh',
-    P24:'Youghal',P25:'Fermoy',P31:'Cork',P32:'Midleton',P36:'Macroom',
-    P43:'Mallow',P47:'Kanturk',P51:'Cork',P56:'Bandon',P61:'Kinsale',
-    P67:'Bantry',P72:'Clonakilty',P75:'Skibbereen',P81:'Dunmanway',P85:'Millstreet',
-    R14:'Gorey',R21:'Arklow',R32:'Enniscorthy',R35:'Dungarvan',R42:'Wexford',
-    R45:'Waterford',R51:'Kilkenny',R56:'New Ross',R65:'Waterford',R93:'Carlow',
-    R95:'Kilkenny',T12:'Cork',T23:'Cork',T34:'Mitchelstown',T45:'Charleville',
-    T56:'Cahir',V14:'Killorglin',V15:'Tralee',V23:'Tralee',V31:'Killarney',
-    V35:'Kenmare',V42:'Newcastle West',V92:'Limerick',V93:'Limerick',V94:'Limerick',
-    V95:'Adare',W12:'Wicklow',W23:'Baltinglass',W34:'Blessington',W91:'Clonmel',
-    X35:'Dungarvan',X42:'Waterford',X91:'Waterford',Y14:'Enniscorthy',Y21:'Arklow',
-    Y25:'Gorey',Y34:'New Ross',Y35:'Wexford',
+    A41:'Ballyboughal',A42:'Garristown',A45:'Oldtown',A63:'Greystones',A67:'Wicklow',
+    A75:'Castleblayney',A81:'Carrickmacross',A82:'Kells',A83:'Enfield',A84:'Ashbourne',
+    A85:'Dunshaughlin',A86:'Dunboyne',A91:'Dundalk',A92:'Drogheda',A94:'Blackrock',
+    A96:'Glenageary',A98:'Bray',C15:'Navan',E21:'Cahir',E25:'Cashel',
+    E32:'Carrick-on-Suir',E34:'Tipperary',E41:'Thurles',E45:'Nenagh',E53:'Roscrea',
+    E91:'Clonmel',F12:'Claremorris',F23:'Castlebar',F26:'Ballina',F28:'Westport',
+    F31:'Ballinrobe',F35:'Ballyhaunis',F42:'Roscommon',F45:'Castlerea',F52:'Boyle',
+    F56:'Ballymote',F91:'Sligo',F92:'Letterkenny',F93:'Lifford',F94:'Donegal',
+    H12:'Cavan',H14:'Belturbet',H16:'Cootehill',H18:'Monaghan',H23:'Clones',
+    H53:'Ballinasloe',H54:'Tuam',H62:'Loughrea',H65:'Athenry',H71:'Clifden',
+    H91:'Galway',K32:'Balbriggan',K34:'Skerries',K36:'Malahide',K45:'Lusk',
+    K56:'Rush',K67:'Swords',K78:'Lucan',N37:'Athlone',N39:'Longford',
+    N41:'Carrick-on-Shannon',N91:'Mullingar',P12:'Macroom',P14:'Crookstown',P17:'Kinsale',
+    P24:'Cobh',P25:'Midleton',P31:'Ballincollig',P32:'Donoughmore',P36:'Youghal',
+    P43:'Carrigaline',P47:'Dunmanway',P51:'Mallow',P56:'Charleville',P61:'Fermoy',
+    P67:'Mitchelstown',P72:'Bandon',P75:'Bantry',P81:'Skibbereen',P85:'Clonakilty',
+    R14:'Athy',R21:'Bagenalstown',R32:'Portlaoise',R35:'Tullamore',R42:'Birr',
+    R45:'Edenderry',R51:'Kildare',R56:'Curragh Camp',R93:'Carlow',R95:'Kilkenny',
+    T12:'Cork',T23:'Cork',T34:'Whitechurch',T45:'Cork',T56:'Watergrasshill',
+    V14:'Shannon',V15:'Kilrush',V23:'Cahersiveen',V31:'Listowel',V35:'Kilmallock',
+    V42:'Newcastle West',V92:'Tralee',V93:'Killarney',V94:'Limerick',V95:'Ennis',
+    W12:'Droichead Nua',W23:'Maynooth',W34:'Monasterevin',W91:'Naas',X35:'Dungarvan',
+    X42:'Kilmacthomas',X91:'Waterford',Y14:'Arklow',Y21:'Enniscorthy',Y25:'Gorey',
+    Y34:'New Ross',Y35:'Wexford',
 };
+const EIRCODE_DUBLIN = /^D(0[1-9]|1[0-8]|2[024]|6W)$/;
 
 const ALERTS_PROXY_URL = 'https://alerts-proxy-ssdjubgioq-uc.a.run.app/';
 
@@ -1050,13 +1050,11 @@ async function geocodePostal(code, countryCode, countryName) {
     // Ireland: Zippopotam doesn't support Eircodes — use routing key lookup + Open-Meteo
     if (countryCode === 'ie') {
         const routingKey = code.trim().replace(/\s/g, '').substring(0, 3).toUpperCase();
-        const city = EIRCODE_ROUTING[routingKey];
+        const city = EIRCODE_DUBLIN.test(routingKey) ? 'Dublin' : EIRCODE_ROUTING[routingKey];
         if (!city) return null;
         const data = await geocodeFetch(city);
-        if (!data.results || data.results.length === 0) return null;
-        // Filter for Ireland results
-        const irish = data.results.find(r => r.country_code === 'IE' || r.country === 'Ireland');
-        const r = irish || data.results[0];
+        const r = (data.results || []).find(r => r.country_code === 'IE');
+        if (!r) return null;
         return {
             name: city,
             region: r.admin1 || '',
@@ -1070,7 +1068,7 @@ async function geocodePostal(code, countryCode, countryName) {
     let lookupCode = code.trim();
     if (countryCode === 'gb') {
         // UK: Zippopotam only accepts outcode (first part, e.g. "OX1" not "OX1 1AB")
-        lookupCode = lookupCode.split(/\s+/)[0];
+        lookupCode = lookupCode.replace(/\s*\d[A-Z]{2}$/i, '');
     } else if (countryCode === 'ca') {
         // Canada: Zippopotam only accepts FSA (first 3 chars, e.g. "H4N" not "H4N 2E7")
         lookupCode = lookupCode.replace(/\s/g, '').substring(0, 3);
@@ -1086,7 +1084,7 @@ async function geocodePostal(code, countryCode, countryName) {
         lookupCode = lookupCode.toUpperCase();
     }
 
-    const res = await fetch(`https://api.zippopotam.us/${countryCode}/${encodeURIComponent(lookupCode)}`);
+    const res = await fetchTimeout(`https://api.zippopotam.us/${countryCode}/${encodeURIComponent(lookupCode)}`, 8000);
     if (!res.ok) return null;
     const data = await res.json();
     if (!data.places || data.places.length === 0) return null;
@@ -1122,15 +1120,17 @@ async function geocodeZipInner(code) {
     }
 
     // Multiple countries match — fetch all in parallel and show picker
+    let anyFailed = false;
     const results = await Promise.all(
-        matchingPatterns.map(p => geocodePostal(trimmed, p.country, p.name))
+        matchingPatterns.map(p => geocodePostal(trimmed, p.country, p.name)
+            .catch(() => { anyFailed = true; return null; }))
     );
     const validResults = results.filter(r => r !== null);
 
     if (validResults.length === 0) return null;
-    if (validResults.length === 1) return validResults[0];
+    if (validResults.length === 1 && !anyFailed) return validResults[0];
 
-    // Multiple valid results — show picker
+    // Several places, or one that may be wrong because a lookup failed
     return showLocationPicker(validResults);
 }
 
@@ -1160,75 +1160,80 @@ async function geocode(query) {
     const postal = await geocodeZip(query);
     if (postal) return postal;
 
-    // Parse city and region filter from input
-    // Supports: "Austin, TX", "Austin,TX", "Austin TX", "Austin"
-    let searchName, filterRegion;
-
-    if (query.includes(',')) {
-        const parts = query.split(',').map(s => s.trim());
-        searchName = parts[0];
-        filterRegion = parts[1] || '';
-    } else {
-        // Try splitting on last space: "Austin TX" -> search "Austin", filter "TX"
-        const words = query.trim().split(/\s+/);
-        const lastWord = words[words.length - 1];
-        // If last word looks like a state abbreviation (2 letters) or short state name
-        if (words.length >= 2 && (lastWord.length <= 3 || STATE_ABBRS[lastWord.toLowerCase()])) {
-            searchName = words.slice(0, -1).join(' ');
-            filterRegion = lastWord;
-        } else {
-            searchName = query;
-            filterRegion = '';
-        }
+    const { places, city, unmatched } = await findPlaces(query);
+    if (places.length === 0) throw new Error(t('locationNotFound'));
+    if (!unmatched) {
+        if (places.length === 1) return places[0];
+        // "Austin TX": one city has that exact name, the rest are parks and suburbs.
+        const exact = city ? places.filter(p => plain(p.name) === plain(city)) : [];
+        if (exact.length === 1) return exact[0];
     }
+    return showLocationPicker(places);
+}
 
-    // Try searching with the parsed city name
-    let data = await geocodeFetch(searchName);
+// Lower case, no accents or dots, hyphens as spaces: "Saint-Étienne" = "saint etienne".
+function plain(s) {
+    return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f.]/g, '').replace(/-/g, ' ').trim();
+}
 
-    // If no results and we split on space, try the full query as-is
-    if ((!data.results || data.results.length === 0) && filterRegion) {
-        data = await geocodeFetch(query);
-        filterRegion = ''; // Don't filter since we searched the full string
-    }
-
-    if (!data.results || data.results.length === 0) {
-        throw new Error(t('locationNotFound'));
-    }
-
-    const toResults = d => (d.results || []).map(r => ({
+async function searchPlaces(name, count) {
+    const data = await geocodeFetch(name, count);
+    return (data.results || []).map(r => ({
         name: r.name,
         region: r.admin1 || '',
         country: r.country || '',
+        countryCode: (r.country_code || '').toLowerCase(),
         lat: r.latitude,
         lon: r.longitude,
     }));
-    let results = toResults(data);
+}
 
-    // Filter by region if provided
-    if (filterRegion) {
-        const filter = filterRegion.toLowerCase();
-        const filtered = results.filter(r => {
-            const region = r.region.toLowerCase();
-            const country = r.country.toLowerCase();
-            return region.startsWith(filter) || region.includes(filter)
-                || country.startsWith(filter) || country.includes(filter)
-                || matchesStateAbbr(filter, region);
-        });
-        if (filtered.length > 0) results = filtered;
-        else if (!query.includes(',')) {
-            // "Green Bay": the last word was part of the name, not a state.
-            const full = toResults(await geocodeFetch(query));
-            if (full.length > 0) { results = full; filterRegion = ''; }
+// Places in a region typed as a code ("TX", "UK") or a name or its start ("Ontario").
+function inRegion(places, typed) {
+    const f = plain(typed);
+    const cc = { uk: 'gb', usa: 'us' }[f] || f;
+    const byCode = places.filter(p => p.countryCode === cc
+        || (REGION_ABBRS[p.countryCode]?.[f] === plain(p.region)));
+    if (byCode.length > 0) return byCode;
+    return places.filter(p => plain(p.region).startsWith(f) || plain(p.country).startsWith(f));
+}
+
+// `all`: every place with that name. `matched`: the ones in the region.
+async function searchInRegion(city, region) {
+    const all = await searchPlaces(city);
+    let matched = inRegion(all, region);
+    // "Paris, Ohio" is not among the 10 biggest: look further down the list.
+    if (matched.length === 0 && all.length === 10) matched = inRegion(await searchPlaces(city, 100), region);
+    return { all, matched };
+}
+
+// Finds places for "Austin", "Austin, TX", "Austin TX" and "Austin Texas".
+// `city` is set when a region was typed and matched, `unmatched` when it was not.
+async function findPlaces(query) {
+    if (query.includes(',')) {
+        const [city, region] = query.split(',').map(s => s.trim());
+        if (!region) return { places: await searchPlaces(city) };
+        const { all, matched } = await searchInRegion(city, region);
+        return matched.length > 0 ? { places: matched, city } : { places: all, unmatched: true };
+    }
+
+    const full = await searchPlaces(query);
+    const words = query.trim().split(/\s+/);
+    // A short last word may be a code ("Portland ME") or part of the name ("Santa Fe").
+    const maybeCode = words[words.length - 1].length <= 3;
+    if (full.length > 0 && !maybeCode) return { places: full };
+    // Region names have up to three words: "Charlotte North Carolina".
+    for (let n = 1; n <= 3 && n < words.length; n++) {
+        const city = words.slice(0, -n).join(' ');
+        const { matched } = await searchInRegion(city, words.slice(-n).join(' '));
+        if (matched.length > 0) {
+            // Both readings are possible: offer both.
+            if (full.some(p => plain(p.name) === plain(query))) return { places: [...full, ...matched] };
+            return { places: matched, city };
         }
+        if (full.length > 0) break;
     }
-
-    // If only one result or user already filtered, return it
-    if (results.length === 1 || filterRegion) {
-        return results[0];
-    }
-
-    // Multiple results — show picker
-    return showLocationPicker(results);
+    return { places: full };
 }
 
 const STATE_ABBRS = {
@@ -1244,10 +1249,21 @@ const STATE_ABBRS = {
     va:'virginia',wa:'washington',wv:'west virginia',wi:'wisconsin',wy:'wyoming',
 };
 
-function matchesStateAbbr(abbr, fullName) {
-    const expanded = STATE_ABBRS[abbr.toLowerCase()];
-    return expanded && fullName.toLowerCase().includes(expanded);
-}
+// Keyed by country code. WA is Washington or Western Australia.
+const REGION_ABBRS = {
+    us: { ...STATE_ABBRS, dc: 'district of columbia' },
+    ca: {
+        ab:'alberta',bc:'british columbia',mb:'manitoba',nb:'new brunswick',
+        nl:'newfoundland and labrador',ns:'nova scotia',nt:'northwest territories',
+        nu:'nunavut',on:'ontario',pe:'prince edward island',qc:'quebec',
+        sk:'saskatchewan',yt:'yukon',
+    },
+    au: {
+        act:'australian capital territory',nsw:'new south wales',nt:'northern territory',
+        qld:'queensland',sa:'south australia',tas:'tasmania',vic:'victoria',
+        wa:'western australia',
+    },
+};
 
 function showLocationPicker(results) {
     // Reset search button while picker is shown
@@ -1271,15 +1287,16 @@ function showLocationPicker(results) {
         html += '</div>';
         container.innerHTML = html;
 
-        container.addEventListener('click', function handler(e) {
+        // onclick, not addEventListener: a new picker must replace the old one.
+        container.onclick = (e) => {
             const btn = e.target.closest('.location-pick');
             if (!btn) return;
-            container.removeEventListener('click', handler);
+            container.onclick = null;
             container.hidden = true;
             container.innerHTML = '';
             container.style.color = '';
             resolve(results[parseInt(btn.dataset.idx)]);
-        });
+        };
     });
 }
 
@@ -3855,8 +3872,18 @@ function showWeather(location, query) {
     locationName.textContent = label;
 }
 
+function openLocation(query, location) {
+    _lastLocationGeolocated = false;
+    setUnitsForCountry(location.country);
+    updateURL(query, location);
+    showWeather(location, query);
+    fetchAllWeatherData(location.lat, location.lon, location.country, location.region);
+    saveLastLocation(query, location);
+}
+
 searchForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    hideSuggestions();
     const query = searchInput.value.trim();
     if (!query) return;
 
@@ -3865,13 +3892,7 @@ searchForm.addEventListener('submit', async (e) => {
     searchForm.querySelector('button[type="submit"]').textContent = t('searching');
 
     try {
-        const location = await geocode(query);
-        _lastLocationGeolocated = false;
-        setUnitsForCountry(location.country);
-        updateURL(query, location);
-        showWeather(location, query);
-        fetchAllWeatherData(location.lat, location.lon, location.country, location.region);
-        saveLastLocation(query, location);
+        openLocation(query, await geocode(query));
     } catch (err) {
         searchError.textContent = err.message;
         searchError.hidden = false;
@@ -3879,6 +3900,91 @@ searchForm.addEventListener('submit', async (e) => {
         searchForm.querySelector('button[type="submit"]').disabled = false;
         searchForm.querySelector('button[type="submit"]').textContent = t('searchButton');
     }
+});
+
+// --- Suggestions while typing ------------------------------------------------
+const suggestList = document.createElement('ul');
+suggestList.id = 'search-suggestions';
+suggestList.setAttribute('role', 'listbox');
+suggestList.hidden = true;
+searchInput.after(suggestList);
+searchInput.setAttribute('role', 'combobox');
+searchInput.setAttribute('aria-autocomplete', 'list');
+searchInput.setAttribute('aria-controls', suggestList.id);
+searchInput.setAttribute('aria-expanded', 'false');
+
+let _suggestions = [];
+let _suggestActive = -1;
+let _suggestTimer = null;
+let _suggestRun = 0; // answers from an older run are dropped
+
+function hideSuggestions() {
+    clearTimeout(_suggestTimer);
+    _suggestRun++;
+    _suggestions = [];
+    suggestList.hidden = true;
+    searchInput.setAttribute('aria-expanded', 'false');
+    setActiveSuggestion(-1);
+}
+
+function setActiveSuggestion(i) {
+    _suggestActive = i;
+    [...suggestList.children].forEach((li, n) => li.setAttribute('aria-selected', String(n === i)));
+    if (i >= 0) searchInput.setAttribute('aria-activedescendant', `suggestion-${i}`);
+    else searchInput.removeAttribute('aria-activedescendant');
+}
+
+function pickSuggestion(i) {
+    const place = _suggestions[i];
+    hideSuggestions();
+    searchError.hidden = true;
+    openLocation([place.name, place.region || place.country].filter(Boolean).join(', '), place);
+}
+
+async function loadSuggestions(query) {
+    const run = ++_suggestRun;
+    let places = [];
+    try { places = (await findPlaces(query)).places; } catch { } // Search itself reports errors
+    if (run !== _suggestRun) return;
+    if (places.length === 0) { hideSuggestions(); return; }
+    // Same-looking rows (two "Green Bay, Virginia") cannot be told apart: keep the first.
+    const rows = new Map();
+    for (const p of places) {
+        const label = [p.name, p.region, p.country].filter(Boolean).join(', ');
+        if (!rows.has(label)) rows.set(label, p);
+    }
+    const shown = [...rows].slice(0, 6);
+    _suggestions = shown.map(([, p]) => p);
+    suggestList.setAttribute('aria-label', t('didYouMean'));
+    suggestList.innerHTML = shown.map(([label], i) =>
+        `<li id="suggestion-${i}" role="option">${escapeHtml(label)}</li>`).join('');
+    setActiveSuggestion(-1);
+    suggestList.hidden = false;
+    searchInput.setAttribute('aria-expanded', 'true');
+}
+
+searchInput.addEventListener('input', () => {
+    const query = searchInput.value.trim();
+    // Codes are looked up on Search only: half a zip code finds nothing useful.
+    if (query.length < 3 || /\d/.test(query)) { hideSuggestions(); return; }
+    clearTimeout(_suggestTimer);
+    _suggestTimer = setTimeout(() => loadSuggestions(query), 300);
+});
+searchInput.addEventListener('keydown', (e) => {
+    if (suggestList.hidden || e.isComposing) return;
+    const n = _suggestions.length;
+    if (e.key === 'ArrowDown') setActiveSuggestion((_suggestActive + 1) % n);
+    else if (e.key === 'ArrowUp') setActiveSuggestion(_suggestActive <= 0 ? n - 1 : _suggestActive - 1);
+    else if (e.key === 'Escape') hideSuggestions();
+    else if (e.key === 'Enter' && _suggestActive >= 0) pickSuggestion(_suggestActive);
+    else return;
+    e.preventDefault();
+});
+searchInput.addEventListener('blur', hideSuggestions);
+suggestList.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus so blur does not close it first
+suggestList.addEventListener('click', (e) => {
+    const li = e.target.closest('li');
+    if (li) pickSuggestion([...suggestList.children].indexOf(li));
 });
 
 // --- Geolocation ("Use my location") -----------------------------------------

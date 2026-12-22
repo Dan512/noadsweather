@@ -27,17 +27,40 @@ for (const f of ['js/app.js', 'js/share.js', 'js/i18n.js', 'pollen-proxy/index.j
 const app = read('js/app.js');
 
 // 2. Search
-const place = (name, admin1, country = 'United States') => ({ name, admin1, country, latitude: 1, longitude: 2 });
+const CC = { 'United States': 'US', France: 'FR', 'United Kingdom': 'GB', Canada: 'CA', Australia: 'AU', Argentina: 'AR', Spain: 'ES', Ireland: 'IE' };
+const place = (name, admin1, country = 'United States') => ({ name, admin1, country, country_code: CC[country], latitude: 1, longitude: 2 });
+const many = (name, n) => Array.from({ length: n }, (_, i) => place(name, `Region ${i}`, 'France'));
 const GEOCODER = {
     'Green': [place('Greensboro', 'North Carolina'), place('Green', 'Ohio'), place('Green Bay', 'Wisconsin')],
     'Green Bay': [place('Green Bay', 'Wisconsin')],
-    'Austin': [place('Austin', 'Texas'), place('Austin', 'Minnesota')],
-    'Paris': [place('Paris', 'Île-de-France', 'France'), place('Paris', 'Texas')],
+    'Austin': [place('Austin', 'Texas'), place('Austin Park', 'Texas'), place('Austin', 'Minnesota')],
+    'Paris': [...many('Paris', 9), place('Paris', 'Texas'), place('Paris', 'Ohio')], // Ohio is number 11
+    'Portland': [place('Portland', 'Oregon'), place('Portland', 'Maine')],
+    'Portland ME': [place('Portland Meadows', 'Oregon')],
+    'London': [place('London', 'England', 'United Kingdom'), place('London', 'Ontario', 'Canada')],
+    'Perth': [place('Perth', 'Scotland', 'United Kingdom'), place('Perth', 'Western Australia', 'Australia')],
+    'Vancouver': [place('Vancouver', 'Washington'), place('Vancouver', 'British Columbia', 'Canada')],
+    'Charlotte': [place('Charlotte', 'Michigan'), place('Charlotte', 'North Carolina')],
+    'Santa': [place('Santa Cruz de Tenerife', 'Canary Islands', 'Spain'), place('Santa Fe', 'Santa Fe', 'Argentina')],
+    'Santa Fe': [place('Santa Fe', 'Santa Fe', 'Argentina'), place('Santa Fe', 'New Mexico')],
+    'Santa Ana': [place('Santa Ana', 'California'), place('Santa Ana', 'Sonora', 'Mexico')],
+    'Washington': [place('Washington', 'Pennsylvania'), place('Washington D.C.', 'District of Columbia')],
+    'Sligo': [place('Sligo', 'Pennsylvania'), place('Sligo', 'Connacht', 'Ireland')],
+    'Dublin': [place('Dublin', 'Ohio'), place('Dublin', 'Leinster', 'Ireland')],
+    'Lifford': [place('Lifford', 'Ohio')],
 };
+let zipDown = []; // countries whose postal lookup fails
+const ZIPS = { 'us/90210': 'Beverly Hills', 'mx/90210': 'San Mateo', 'gb/SW1A': 'Westminster', 'fi/00100': 'Helsinki' };
 const fetchStub = async (url) => {
-    const name = new URL(url).searchParams.get('name');
-    if (name === null) return { ok: false }; // postal-code service: no match
-    return { ok: true, json: async () => ({ results: GEOCODER[name] }) };
+    const u = new URL(url);
+    if (u.host === 'api.zippopotam.us') {
+        const key = u.pathname.slice(1);
+        if (zipDown.includes(key.slice(0, 2))) throw new TypeError('Failed to fetch');
+        return ZIPS[key]
+            ? { ok: true, json: async () => ({ places: [{ 'place name': ZIPS[key], latitude: '1', longitude: '2' }] }) }
+            : { ok: false };
+    }
+    return { ok: true, json: async () => ({ results: GEOCODER[u.searchParams.get('name')]?.slice(0, u.searchParams.get('count')) }) };
 };
 const geocode = new Function('fetch', 't', 'showLocationPicker',
     slice(app, 'function fetchTimeout', 'function showLocationPicker') + '; return geocode;'
@@ -45,12 +68,43 @@ const geocode = new Function('fetch', 't', 'showLocationPicker',
 
 async function testSearch() {
     const found = async q => { const r = await geocode(q); return r.picker ? `picker:${r.picker}` : `${r.name}, ${r.region}`; };
-    assert.strictEqual(await found('Green Bay'), 'Green Bay, Wisconsin'); // last word is not a state
-    assert.strictEqual(await found('Austin TX'), 'Austin, Texas');
-    assert.strictEqual(await found('Austin, MN'), 'Austin, Minnesota');
-    assert.strictEqual(await found('Paris, France'), 'Paris, Île-de-France');
-    assert.strictEqual(await found('Paris'), 'picker:2');
+    const cases = {
+        'Green Bay': 'Green Bay, Wisconsin', // last word is not a state
+        'Austin TX': 'Austin, Texas',        // the park is not offered
+        'Austin, MN': 'Austin, Minnesota',
+        'Austin Texas': 'Austin, Texas',
+        'Paris, TX': 'Paris, Texas',
+        'Paris, Ohio': 'Paris, Ohio',        // only in the longer list
+        'Paris, Narnia': 'picker:10',        // unknown region: ask, never guess
+        'Paris': 'picker:10',
+        'Portland ME': 'Portland, Maine',
+        'Portland Oregon': 'Portland, Oregon',
+        'London ON': 'London, Ontario',
+        'London, UK': 'London, England',
+        'London England': 'London, England',
+        'Perth WA': 'Perth, Western Australia',
+        'Vancouver WA': 'Vancouver, Washington',
+        'Vancouver BC': 'Vancouver, British Columbia',
+        'Charlotte North Carolina': 'Charlotte, North Carolina',
+        'Santa Fe': 'picker:2',
+        'Santa Fe NM': 'Santa Fe, New Mexico',
+        'Santa Ana': 'picker:2',
+        'Washington DC': 'Washington D.C., District of Columbia',
+        'SW1A1AA': 'Westminster, ',
+        'SW1A 1AA': 'Westminster, ',
+        'F91 X293': 'Sligo, Connacht',
+        'D02 X285': 'Dublin, Leinster',
+        'D6W X285': 'Dublin, Leinster',
+        '90210': 'picker:2',
+    };
+    for (const [q, want] of Object.entries(cases)) assert.strictEqual(await found(q), want, q);
     await assert.rejects(() => geocode('Nowhereville'), /locationNotFound/);
+    await assert.rejects(() => geocode('F93 X293'), /locationNotFound/); // Lifford, but none in Ireland
+    zipDown = ['sm'];
+    assert.strictEqual(await found('90210'), 'picker:2');  // one country down: the rest still work
+    zipDown = ['us'];
+    assert.strictEqual(await found('90210'), 'picker:1');  // US down: Mexico is offered, not loaded
+    zipDown = [];
 }
 
 // 3. Forecast proxy allowlist, against the query fetchOpenMeteo really builds

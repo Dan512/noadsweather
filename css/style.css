@@ -853,6 +853,33 @@ html[data-blurb-dismissed] #seo-blurb { display: none !important; }
     left: 0.35rem;
 }
 
+#search-suggestions {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    left: 0;
+    right: 0;
+    z-index: 20;
+    margin: 0;
+    padding: 0.25rem;
+    list-style: none;
+    text-align: start;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+#search-suggestions li {
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--radius-control);
+    color: var(--text);
+    cursor: pointer;
+}
+#search-suggestions li:hover,
+#search-suggestions li[aria-selected="true"] {
+    background: var(--accent);
+    color: white;
+}
+
 .error {
     color: #dc2626;
     margin-top: 0.5rem;
