@@ -1806,15 +1806,48 @@ function renderHourly(hourly) {
 // --- 10-Day Forecast: unified scroll with sticky labels ---
 
 const DAY_WIDTH = 100; // px per day column — shared by header + charts
+let _forecastSavedScroll = 0; // restored when zooming back out to 10-day
 
-function renderDaily(daily, hourly) {
+function sliceHourly(hourly, start, end) {
+    const out = {};
+    for (const k of Object.keys(hourly)) {
+        out[k] = Array.isArray(hourly[k]) ? hourly[k].slice(start, end) : hourly[k];
+    }
+    return out;
+}
+
+function tickStepForSpan(span) {
+    if (span <= 12) return 1;
+    if (span <= 36) return 3;
+    if (span <= 72) return 6;
+    if (span <= 144) return 12;
+    return 24;
+}
+
+function renderDaily(daily, hourly, zoomRange = null) {
     const section = document.getElementById('daily-section');
     const days = daily.time.length;
-    const innerW = days * DAY_WIDTH;
+    const maxHours = Math.min(days * 24, hourly.time.length);
+    const zoomed = Boolean(
+        zoomRange && Number.isInteger(zoomRange.start) && Number.isInteger(zoomRange.end) &&
+        zoomRange.start >= 0 && zoomRange.end < maxHours && (zoomRange.end - zoomRange.start) >= 3
+    );
 
-    // Pre-compute chart ranges so we can build sticky labels
-    const totalHours = Math.min(days * 24, hourly.time.length);
-    const chartRanges = computeChartRanges(hourly, totalHours);
+    // Axis width must match CSS .chart-axis width
+    const AXIS_W = 40;
+    const rangeStart = zoomed ? zoomRange.start : 0;
+    const rangeEnd = zoomed ? zoomRange.end : maxHours - 1;
+    const span = rangeEnd - rangeStart;
+    const viewHourly = zoomed ? sliceHourly(hourly, rangeStart, rangeEnd + 1) : hourly;
+    const totalHours = zoomed ? viewHourly.time.length : maxHours;
+    const chartRanges = computeChartRanges(viewHourly, totalHours);
+    const tickStep = zoomed ? tickStepForSpan(span) : 24;
+
+    // Zoomed view fills the card width on desktop and stays wide enough on phones
+    // so hourly/3-hour gridlines and cloud gaps read at a glance.
+    const availableW = Math.max(0, section.clientWidth - 40 - AXIS_W * 2);
+    const innerW = zoomed ? Math.max(480, availableW) : days * DAY_WIDTH;
+    const totalScrollW = innerW + AXIS_W * 2;
 
     // --- Compute temperature color per day ---
     const avgTemps = daily.time.map((_, i) =>
@@ -1825,41 +1858,148 @@ function renderDaily(daily, hourly) {
     const tempRange = Math.max(...avgTemps) - Math.min(...avgTemps);
     const showTempColors = tempRange >= tempColorThreshold() && getSettingsBool('showForecastColors');
 
-    // --- Day column header (inside scroll) ---
-    let dayHeaderHtml = '';
-    for (let i = 0; i < days; i++) {
-        const date = new Date(daily.time[i] + 'T00:00:00');
-        const dayLabel = date.toLocaleDateString(getLocaleForDate(), { weekday: 'short' });
-        const dateLabel = date.toLocaleDateString(getLocaleForDate(), { month: 'numeric', day: 'numeric' });
-        const info = weatherInfo(daily.weather_code[i]);
-        const precip = daily.precipitation_sum[i];
-        const minA = Math.min(...avgTemps);
-        const rangeA = (Math.max(...avgTemps) - minA) || 1;
-        const bg = tempBackground(avgTemps[i], minA, rangeA);
-        dayHeaderHtml += `
-            <div class="forecast-day" style="width:${DAY_WIDTH}px;min-width:${DAY_WIDTH}px;background:${bg};">
-                <div class="forecast-date">${dayLabel} ${dateLabel}</div>
-                <div class="forecast-temps">
-                    <span class="temp-high">${Math.round(daily.temperature_2m_max[i])}°</span>
-                    <span class="temp-low">${Math.round(daily.temperature_2m_min[i])}°</span>
+    // --- Header & footer rows (10-day columns OR smart clock ticks when zoomed) ---
+    let headerInnerHtml = '';
+    let footerInnerHtml = '';
+    let dayStripHtml = '';
+    let zoomBarHtml = '';
+    const minA = Math.min(...avgTemps);
+    const rangeA = (Math.max(...avgTemps) - minA) || 1;
+    const locale = getLocaleForDate();
+
+    if (zoomed) {
+        const activeStartDay = Math.floor(rangeStart / 24);
+        const activeEndDay = Math.floor(Math.max(rangeStart, rangeEnd - 1) / 24);
+        let stripCards = '';
+        for (let i = 0; i < days; i++) {
+            const date = new Date(daily.time[i] + 'T00:00:00');
+            const dayLabel = date.toLocaleDateString(locale, { weekday: 'short' });
+            const dateLabel = date.toLocaleDateString(locale, { month: 'numeric', day: 'numeric' });
+            const info = weatherInfo(daily.weather_code[i]);
+            const bg = tempBackground(avgTemps[i], minA, rangeA);
+            const active = i >= activeStartDay && i <= activeEndDay ? ' forecast-strip-active' : '';
+            stripCards += `
+                <button type="button" class="forecast-strip-day${active}" data-strip-day="${i}" style="background:${bg};">
+                    <span class="forecast-date">${dayLabel} ${dateLabel}</span>
+                    <span class="forecast-strip-meta">${info.icon} <span class="temp-high">${Math.round(daily.temperature_2m_max[i])}°</span><span class="temp-low">${Math.round(daily.temperature_2m_min[i])}°</span></span>
+                </button>
+            `;
+        }
+        dayStripHtml = `<div class="forecast-day-strip">${stripCards}</div>`;
+
+        const isWholeDay = rangeStart % 24 === 0 && span === 24 && daily.time[rangeStart / 24];
+        let titleHtml = '';
+        if (isWholeDay) {
+            const dIdx = rangeStart / 24;
+            const date = new Date(daily.time[dIdx] + 'T00:00:00');
+            const dateTitle = date.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' });
+            const info = weatherInfo(daily.weather_code[dIdx]);
+            const hi = Math.round(daily.temperature_2m_max[dIdx]);
+            const lo = Math.round(daily.temperature_2m_min[dIdx]);
+            titleHtml = `${info.icon} ${dateTitle} <span class="forecast-zoom-temps"><span class="temp-high">${hi}°</span> / <span class="temp-low">${lo}°</span></span>`;
+        } else {
+            const d1 = new Date(viewHourly.time[0]);
+            const d2 = new Date(viewHourly.time[totalHours - 1]);
+            const sameDay = d1.toDateString() === d2.toDateString();
+            const fmtDate = (d) => d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' });
+            titleHtml = sameDay
+                ? `${fmtDate(d1)} · ${hourLabel(d1.getHours())} – ${hourLabel(d2.getHours())}`
+                : `${fmtDate(d1)} ${hourLabel(d1.getHours())} – ${fmtDate(d2)} ${hourLabel(d2.getHours())}`;
+        }
+
+        const prevStart = Math.max(0, rangeStart - span);
+        const prevEnd = Math.min(maxHours - 1, prevStart + span);
+        const nextEnd = Math.min(maxHours - 1, rangeEnd + span);
+        const nextStart = Math.max(0, nextEnd - span);
+
+        zoomBarHtml = `
+            <div class="forecast-zoom-bar">
+                <div class="forecast-zoom-nav">
+                    <button type="button" class="forecast-zoom-btn" data-zoom-start="${prevStart}" data-zoom-end="${prevEnd}" ${rangeStart <= 0 ? 'disabled' : ''} aria-label="Earlier">
+                        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2L4 7l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <span class="forecast-zoom-title">${titleHtml}</span>
+                    <button type="button" class="forecast-zoom-btn" data-zoom-start="${nextStart}" data-zoom-end="${nextEnd}" ${rangeEnd >= maxHours - 1 ? 'disabled' : ''} aria-label="Later">
+                        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
                 </div>
-                <div class="forecast-icon">${info.icon}</div>
-                <div class="forecast-condition">${info.text}</div>
-                <div class="forecast-precip">${precip > 0 ? '💧 ' + fmtPrecip(precip) : ''}</div>
+                <button type="button" class="forecast-zoom-reset" data-zoom-reset>
+                    <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 10.5L14 14M5 7h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                    Reset zoom
+                </button>
             </div>
         `;
+
+        const multiDay = new Date(viewHourly.time[0]).toDateString() !== new Date(viewHourly.time[totalHours - 1]).toDateString();
+        let ticksHtml = '';
+        for (let i = 0; i < totalHours; i++) {
+            const d = new Date(viewHourly.time[i]);
+            const hr = d.getHours();
+            const isBoundary = i === 0 || i === totalHours - 1;
+            const onStep = hr % tickStep === 0;
+            if (!onStep && !isBoundary) continue;
+            // Skip a boundary label if an aligned tick is right next to it (prevents overlap).
+            if (isBoundary && !onStep && tickStep > 1) {
+                const near = i === 0
+                    ? (new Date(viewHourly.time[1]).getHours() % tickStep === 0)
+                    : (new Date(viewHourly.time[totalHours - 2]).getHours() % tickStep === 0);
+                if (near) continue;
+            }
+            const pct = (i / (totalHours - 1)) * 100;
+            const align = i === 0 ? ' fc-tick-start' : (i === totalHours - 1 ? ' fc-tick-end' : '');
+            const label = (multiDay && hr === 0 && !isWholeDay)
+                ? `${d.toLocaleDateString(locale, { weekday: 'short' })} ${hourLabel(0)}`
+                : hourLabel(hr);
+            ticksHtml += `<span class="forecast-hour-tick${align}" style="left:${pct}%;">${label}</span>`;
+        }
+        const trackHtml = `<div class="forecast-hour-track" style="width:${innerW}px;min-width:${innerW}px;">${ticksHtml}</div>`;
+        headerInnerHtml = trackHtml;
+        footerInnerHtml = trackHtml;
+    } else {
+        for (let i = 0; i < days; i++) {
+            const date = new Date(daily.time[i] + 'T00:00:00');
+            const dayLabel = date.toLocaleDateString(locale, { weekday: 'short' });
+            const dateLabel = date.toLocaleDateString(locale, { month: 'numeric', day: 'numeric' });
+            const info = weatherInfo(daily.weather_code[i]);
+            const precip = daily.precipitation_sum[i];
+            const bg = tempBackground(avgTemps[i], minA, rangeA);
+            headerInnerHtml += `
+                <div class="forecast-day forecast-day-zoomable" data-day-idx="${i}" title="Zoom into ${dayLabel} ${dateLabel}" style="width:${DAY_WIDTH}px;min-width:${DAY_WIDTH}px;background:${bg};">
+                    <div class="forecast-date">${dayLabel} ${dateLabel}</div>
+                    <div class="forecast-temps">
+                        <span class="temp-high">${Math.round(daily.temperature_2m_max[i])}°</span>
+                        <span class="temp-low">${Math.round(daily.temperature_2m_min[i])}°</span>
+                    </div>
+                    <div class="forecast-icon">${info.icon}</div>
+                    <div class="forecast-condition">${info.text}</div>
+                    <div class="forecast-precip">${precip > 0 ? '💧 ' + fmtPrecip(precip) : ''}</div>
+                </div>
+            `;
+        }
+        footerInnerHtml = daily.time.map((dt, i) => {
+            const date = new Date(dt + 'T00:00:00');
+            const dayLabel = date.toLocaleDateString(locale, { weekday: 'short' });
+            const dateLabel = date.toLocaleDateString(locale, { month: 'numeric', day: 'numeric' });
+            return `<div class="forecast-footer-day forecast-day-zoomable" data-day-idx="${i}" title="Zoom into ${dayLabel} ${dateLabel}" style="width:${DAY_WIDTH}px;min-width:${DAY_WIDTH}px;">${dayLabel} ${dateLabel}</div>`;
+        }).join('');
     }
 
     // Build chart rows — each has: sticky left labels | canvas | sticky right labels
+    // When zoomed, include a quiet X-axis time track directly under every chart
+    // (like Grafana panels) so Cloud Cover, Precip, and Wind each show their own times.
+    const chartTimeAxisHtml = zoomed
+        ? `<div class="chart-time-axis"><div style="width:${AXIS_W}px;min-width:${AXIS_W}px;flex-shrink:0;"></div>${headerInnerHtml}<div style="width:${AXIS_W}px;min-width:${AXIS_W}px;flex-shrink:0;"></div></div>`
+        : '';
     function chartRow(id, height, legendHtml, leftLabels, rightLabels) {
         return `
             <div class="chart-row" data-chart-id="${id}">
                 <div class="chart-legend"><span class="chart-drag-handle" title="Drag to reorder">⠿</span>${legendHtml}<button class="chart-min-btn" data-chart-id="${id}" title="Hide chart">✕</button></div>
-                <div class="chart-row-inner">
+                <div class="chart-row-inner" data-no-mouse-drag-scroll>
                     <div class="chart-axis chart-axis-left">${leftLabels}</div>
                     <canvas id="${id}" width="${innerW}" height="${height}" style="display:block;width:${innerW}px;height:${height}px;"></canvas>
                     <div class="chart-axis chart-axis-right">${rightLabels}</div>
                 </div>
+                ${chartTimeAxisHtml}
             </div>
         `;
     }
@@ -1881,17 +2021,19 @@ function renderDaily(daily, hourly) {
     const precipLegend = `<span><span style="color:#3b82f6;">■</span> ${t('chartPrecipAccum')} (${isImperial() ? 'in' : 'mm'})</span><span><span style="color:#16a34a;">■</span> ${t('chartHourlyPrecip')} (${isImperial() ? 'in' : 'mm'})</span>`;
     const windLegend = `<span><span style="color:#2563eb;">■</span> ${t('chartWindSpeed')} (${windUnit()})</span>`;
 
-    // Axis width must match CSS .chart-axis width
-    const AXIS_W = 40;
-    const totalScrollW = innerW + AXIS_W * 2;
+    const colorHint = !zoomed && showTempColors
+        ? '<span style="text-transform:none;font-weight:400;font-size:0.7rem;color:var(--text-muted);">— colors show relative temps: red = warmest, blue = coolest</span>'
+        : '';
 
     section.innerHTML = `
-        <h2>${t('tenDayForecast')} ${showTempColors ? '<span style="text-transform:none;font-weight:400;font-size:0.7rem;color:var(--text-muted);">— colors show relative temps: red = warmest, blue = coolest</span>' : ''}</h2>
+        <h2>${t('tenDayForecast')} ${colorHint}</h2>
+        ${dayStripHtml}
+        ${zoomBarHtml}
         <div class="forecast-scroll-outer">
             <div class="forecast-scroll" style="width:${totalScrollW}px;">
-                <div class="forecast-header">
+                <div class="forecast-header${zoomed ? ' forecast-header-zoomed' : ''}">
                     <div style="width:${AXIS_W}px;min-width:${AXIS_W}px;flex-shrink:0;"></div>
-                    ${dayHeaderHtml}
+                    ${headerInnerHtml}
                     <div style="width:${AXIS_W}px;min-width:${AXIS_W}px;flex-shrink:0;"></div>
                 </div>
                 ${chartRow('chart-temp', 160, tempLegend,
@@ -1906,26 +2048,84 @@ function renderDaily(daily, hourly) {
                 ${chartRow('chart-wind', 100, windLegend,
                     makeLabels(0, r.wind.max, 3, '', '#2563eb'),
                     makeLabels(0, r.wind.max, 3, '', '#2563eb'))}
-                <div class="forecast-footer">
+                <div class="forecast-footer${zoomed ? ' forecast-footer-zoomed' : ''}">
                     <div style="width:${AXIS_W}px;min-width:${AXIS_W}px;flex-shrink:0;"></div>
-                    ${daily.time.map((t, i) => {
-                        const date = new Date(t + 'T00:00:00');
-                        const dayLabel = date.toLocaleDateString(getLocaleForDate(), { weekday: 'short' });
-                        const dateLabel = date.toLocaleDateString(getLocaleForDate(), { month: 'numeric', day: 'numeric' });
-                        return `<div class="forecast-footer-day" style="width:${DAY_WIDTH}px;min-width:${DAY_WIDTH}px;">${dayLabel} ${dateLabel}</div>`;
-                    }).join('')}
+                    ${footerInnerHtml}
                     <div style="width:${AXIS_W}px;min-width:${AXIS_W}px;flex-shrink:0;"></div>
                 </div>
             </div>
         </div>
     `;
 
-    requestAnimationFrame(() => drawAllCharts(hourly, totalHours, chartRanges));
+    const outer = section.querySelector('.forecast-scroll-outer');
+    requestAnimationFrame(() => drawAllCharts(viewHourly, totalHours, chartRanges, tickStep));
 
-    // Drag-to-scroll
-    initDragScroll(document.querySelector('.forecast-scroll-outer'));
+    // Drag-to-scroll (headers/footers on desktop; full touch scroll on mobile)
+    initDragScroll(outer);
 
-    initForecastCursor(hourly, totalHours, chartRanges, innerW, AXIS_W);
+    // Zoom controls: brush-drag any chart on desktop, tap/click a day column,
+    // or use earlier/later/reset when zoomed.
+    const switchZoom = (nextRange) => {
+        if (!zoomed && outer) _forecastSavedScroll = outer.scrollLeft;
+        renderDaily(daily, hourly, nextRange);
+        applySectionPreferences();
+        const nextOuter = section.querySelector('.forecast-scroll-outer');
+        if (!nextOuter) return;
+        if (nextRange === null) {
+            nextOuter.scrollLeft = _forecastSavedScroll;
+        } else if (Number.isInteger(nextRange.center)) {
+            // Center the horizontally scrollable zoomed chart on the tapped hour.
+            const frac = (nextRange.center - nextRange.start) / Math.max(1, nextRange.end - nextRange.start);
+            const targetX = AXIS_W + frac * (nextOuter.scrollWidth - AXIS_W * 2);
+            nextOuter.scrollLeft = Math.max(0, targetX - nextOuter.clientWidth / 2);
+        }
+    };
+    if (zoomed) {
+        section.querySelectorAll('[data-strip-day]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.stripDay);
+                switchZoom({ start: idx * 24, end: Math.min(idx * 24 + 24, maxHours - 1) });
+            });
+        });
+        const activePill = section.querySelector('.forecast-strip-active');
+        if (activePill) activePill.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+        section.querySelectorAll('[data-zoom-start]').forEach((btn) => {
+            btn.addEventListener('click', () => switchZoom({
+                start: Number(btn.dataset.zoomStart),
+                end: Number(btn.dataset.zoomEnd),
+            }));
+        });
+        const resetBtn = section.querySelector('[data-zoom-reset]');
+        if (resetBtn) resetBtn.addEventListener('click', () => switchZoom(null));
+    } else {
+        // Guard against horizontal drag-scroll triggering a day zoom.
+        let dayTap = null;
+        outer.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0) return;
+            const cell = e.target.closest('.forecast-day-zoomable');
+            if (!cell) return;
+            dayTap = { id: e.pointerId, x: e.clientX, y: e.clientY, idx: Number(cell.dataset.dayIdx) };
+        });
+        outer.addEventListener('pointercancel', () => { dayTap = null; });
+        outer.addEventListener('pointerup', (e) => {
+            if (!dayTap || e.pointerId !== dayTap.id) return;
+            const ok = Math.abs(e.clientX - dayTap.x) < 8 && Math.abs(e.clientY - dayTap.y) < 8;
+            const idx = dayTap.idx;
+            dayTap = null;
+            if (ok) switchZoom({ start: idx * 24, end: Math.min(idx * 24 + 24, maxHours - 1) });
+        });
+    }
+
+    initForecastCursor(viewHourly, totalHours, chartRanges, innerW, AXIS_W, (lo, hi) => {
+        switchZoom({ start: rangeStart + lo, end: rangeStart + hi });
+    }, (localIdx) => {
+        // Mobile 1-tap zoom: equal hours left & right (±3h) centered on the tapped hour.
+        const center = rangeStart + localIdx;
+        const half = Math.min(3, center, maxHours - 1 - center);
+        const start = half >= 2 ? center - half : Math.max(0, Math.min(center - 3, maxHours - 7));
+        const end = half >= 2 ? center + half : Math.min(maxHours - 1, start + 6);
+        switchZoom({ start, end, center });
+    }, zoomed ? () => switchZoom(null) : null);
 }
 
 function initDragScroll(el) {
@@ -1937,10 +2137,13 @@ function initDragScroll(el) {
 
     // Elements marked data-no-drag-scroll (the forecast cursor handle) run
     // their own drag, so a gesture starting on one must not scroll too.
+    // data-no-mouse-drag-scroll reserves mouse drag for chart brush-zoom
+    // while keeping native touch scrolling on mobile.
     const exempt = (e) => e.target.closest && e.target.closest('[data-no-drag-scroll]');
+    const exemptMouse = (e) => exempt(e) || (e.target.closest && e.target.closest('[data-no-mouse-drag-scroll]'));
 
     el.addEventListener('mousedown', (e) => {
-        if (exempt(e)) return;
+        if (exemptMouse(e)) return;
         isDown = true;
         el.style.cursor = 'grabbing';
         startX = e.pageX - el.offsetLeft;
@@ -2036,10 +2239,12 @@ function isDarkMode() {
     return document.documentElement.getAttribute('data-theme') === 'dark';
 }
 
-function drawDayDividers(ctx, count, w, h) {
+function drawDayDividers(ctx, hourly, count, w, h, step = 24) {
     ctx.strokeStyle = isDarkMode() ? '#374151' : '#e5e7eb';
     ctx.lineWidth = 1;
-    for (let i = 24; i < count; i += 24) {
+    for (let i = 1; i < count - 1; i++) {
+        const hr = new Date(hourly.time[i]).getHours();
+        if (step === 24 ? hr !== 0 : hr % step !== 0) continue;
         const x = (i / (count - 1)) * w;
         ctx.beginPath();
         ctx.moveTo(x, 0);
@@ -2066,7 +2271,8 @@ function drawNowLine(ctx, hourly, count, w, h) {
 
 // --- Draw all charts ---
 
-function drawAllCharts(hourly, hours, r) {
+function drawAllCharts(hourly, hours, r, dividerStep = 24) {
+    const windStep = dividerStep <= 1 ? 1 : dividerStep <= 3 ? 2 : dividerStep <= 6 ? 3 : 6;
     // Temperature
     const c1 = getChartContext('chart-temp');
     if (c1) {
@@ -2075,7 +2281,7 @@ function drawAllCharts(hourly, hours, r) {
         const temp = hourly.temperature_2m.slice(0, hours);
         const feels = hourly.apparent_temperature.slice(0, hours);
         const dew = hourly.dew_point_2m.slice(0, hours);
-        drawDayDividers(ctx, hours, w, h);
+        drawDayDividers(ctx, hourly, hours, w, h, dividerStep);
         drawNowLine(ctx, hourly, hours, w, h);
         drawLine(ctx, dew, hours, '#16a34a', r.temp.min, r.temp.max, w, h, pad);
         drawLine(ctx, feels, hours, '#9333ea', r.temp.min, r.temp.max, w, h, pad);
@@ -2091,7 +2297,7 @@ function drawAllCharts(hourly, hours, r) {
         const precipChance = hourly.precipitation_probability.slice(0, hours);
         const humidity = hourly.relative_humidity_2m.slice(0, hours);
         const pressure = hourly.pressure_msl.slice(0, hours);
-        drawDayDividers(ctx, hours, w, h);
+        drawDayDividers(ctx, hourly, hours, w, h, dividerStep);
         drawNowLine(ctx, hourly, hours, w, h);
         drawArea(ctx, cloud, hours, '#9ca3af', 0.3, 0, 100, w, h, pad);
         drawArea(ctx, precipChance, hours, '#3b82f6', 0.3, 0, 100, w, h, pad);
@@ -2110,7 +2316,7 @@ function drawAllCharts(hourly, hours, r) {
         const accum = [];
         let total = 0;
         for (let i = 0; i < hours; i++) { total += precip[i] || 0; accum.push(total); }
-        drawDayDividers(ctx, hours, w, h);
+        drawDayDividers(ctx, hourly, hours, w, h, dividerStep);
         drawNowLine(ctx, hourly, hours, w, h);
         const barW = w / hours;
         ctx.fillStyle = '#16a34a';
@@ -2131,12 +2337,12 @@ function drawAllCharts(hourly, hours, r) {
         const pad = 8;
         const wind = hourly.wind_speed_10m.slice(0, hours);
         const dirs = hourly.wind_direction_10m.slice(0, hours);
-        drawDayDividers(ctx, hours, w, h);
+        drawDayDividers(ctx, hourly, hours, w, h, dividerStep);
         drawNowLine(ctx, hourly, hours, w, h);
         drawArea(ctx, wind, hours, '#2563eb', 0.15, 0, r.wind.max, w, h, pad);
         drawLine(ctx, wind, hours, '#2563eb', 0, r.wind.max, w, h, pad);
         ctx.fillStyle = '#2563eb';
-        for (let i = 0; i < hours; i += 6) {
+        for (let i = 0; i < hours; i += windStep) {
             const x = (i / (hours - 1)) * w;
             const y = pad + (h - pad * 2) - (wind[i] / r.wind.max) * (h - pad * 2) - 12;
             const angle = (dirs[i] + 180) * Math.PI / 180;
@@ -2156,18 +2362,23 @@ function drawAllCharts(hourly, hours, r) {
 
 // --- 10-day chart cursor -----------------------------------------------------
 // A vertical line across every chart that reads out each series at one hour.
-// Mouse: follows the pointer, hides on leave. Touch: tap a chart to drop the
-// line there, or drag the footer handle (CSS shows the handle only on coarse
-// pointers); until then the handle parks on the dashed "now" line.
+// Mouse: follows the pointer, hides on leave; if the day header is scrolled
+// off-screen, a floating time pill stays in view while hovering.
+// Touch: tap a chart to drop the line there, or drag the footer handle (CSS
+// shows the handle only on coarse pointers); until then the handle parks on
+// the dashed "now" line. While active on touch, a floating bottom bar gives
+// the selected time, 1-hour steppers, and a clear button.
 // It's all HTML over the canvases, so moving it never redraws a chart. The
 // y-math in draw() mirrors drawLine() and the precip bars in drawAllCharts —
 // change one, change the other.
 
-const FC_LABEL_GAP = 14;    // min px between stacked labels on one chart
-const FC_LABEL_OFFSET = 7;  // px from the line to its labels (matches CSS)
-let _fcCursorRender = null; // current forecast's render(), for window resize
+const FC_LABEL_GAP = 14;     // min px between stacked labels on one chart
+const FC_LABEL_OFFSET = 7;   // px from the line to its labels (matches CSS)
+let _fcCursorRender = null;  // current forecast's render(), for window resize
+let _fcCursorCleanup = null; // removes document/window listeners on re-render
 
-function initForecastCursor(hourly, hours, r, w, axisW) {
+function initForecastCursor(hourly, hours, r, w, axisW, onBrushZoom, onPointZoom, onZoomReset) {
+    if (_fcCursorCleanup) { _fcCursorCleanup(); _fcCursorCleanup = null; }
     _fcCursorRender = null;
     const scrollEl = document.querySelector('.forecast-scroll');
     const outer = document.querySelector('.forecast-scroll-outer');
@@ -2225,6 +2436,9 @@ function initForecastCursor(hourly, hours, r, w, axisW) {
         const layer = div('fc-cursor', canvas.parentElement);
         layer.setAttribute('aria-hidden', 'true');
         layer.style.cssText = `left:${axisW}px;width:${w}px;height:${h}px;`;
+        const brushEl = div('fc-brush', canvas.parentElement);
+        brushEl.setAttribute('aria-hidden', 'true');
+        brushEl.hidden = true;
         const line = div('fc-line', layer);
         const items = series.map((s) => {
             const dot = s.bar === undefined ? div('fc-dot', layer) : null;
@@ -2233,7 +2447,7 @@ function initForecastCursor(hourly, hours, r, w, axisW) {
             label.style.setProperty('--c', s.c);
             return { s, dot, label };
         });
-        charts.push({ h, pad, layer, line, items, placed: [], labelW: 0 });
+        charts.push({ h, pad, layer, brushEl, line, items, placed: [], labelW: 0 });
     }
 
     const time = div('fc-time', header);
@@ -2242,6 +2456,42 @@ function initForecastCursor(hourly, hours, r, w, axisW) {
     handle.setAttribute('aria-hidden', 'true');
     handle.setAttribute('data-no-drag-scroll', '');
     handle.innerHTML = '<span class="fc-grip"><svg width="14" height="10" viewBox="0 0 14 10"><path d="M0 5l4-4v8zM14 5l-4-4v8z" fill="currentColor"/></svg></span>';
+
+    // Single sticky top bar: when zoomed, reuse .forecast-zoom-bar's space cleanly
+    // instead of floating a second pill over the charts.
+    const zoomBar = outer.parentElement.querySelector('.forecast-zoom-bar');
+    const bar = document.createElement('div');
+    bar.className = 'fc-bar';
+    bar.hidden = true;
+    const canZoomIn = Boolean(onPointZoom && hours > 7);
+    bar.innerHTML =
+        '<button type="button" class="fc-bar-btn fc-bar-step" data-step="-1" aria-label="Previous hour">' +
+            '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2L4 7l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+        '</button>' +
+        '<span class="fc-bar-time" aria-live="polite"></span>' +
+        '<button type="button" class="fc-bar-btn fc-bar-step" data-step="1" aria-label="Next hour">' +
+            '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+        '</button>' +
+        (canZoomIn
+            ? '<button type="button" class="fc-bar-btn fc-bar-zoom" aria-label="Zoom into 6 hours around this time" title="Zoom in (±3h)">' +
+                  '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 10.5L14 14M7 5v4M5 7h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+              '</button>'
+            : '') +
+        (onZoomReset
+            ? '<button type="button" class="fc-bar-btn fc-bar-zoom-out" aria-label="Reset zoom to 10-day forecast" title="Reset zoom">' +
+                  '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 10.5L14 14M5 7h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+              '</button>'
+            : '') +
+        '<button type="button" class="fc-bar-btn fc-bar-clear" aria-label="Clear selected time">' +
+            '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
+        '</button>';
+    outer.parentElement.insertBefore(bar, outer);
+    const barTime = bar.querySelector('.fc-bar-time');
+    const prevBtn = bar.querySelector('[data-step="-1"]');
+    const nextBtn = bar.querySelector('[data-step="1"]');
+    const zoomBtn = bar.querySelector('.fc-bar-zoom');
+    const zoomOutBtn = bar.querySelector('.fc-bar-zoom-out');
+    const clearBtn = bar.querySelector('.fc-bar-clear');
 
     const xOf = (i) => (i / (hours - 1)) * w;
     const elapsed = (locationNow() - new Date(hourly.time[0])) / 3600000;
@@ -2259,6 +2509,14 @@ function initForecastCursor(hourly, hours, r, w, axisW) {
         const v = visibleRange();
         const x = Math.min(Math.max(clientX - v.canvasLeft, v.lo, 0), v.hi, w);
         return Math.round((x / w) * (hours - 1));
+    }
+
+    function ensureVisible(idx) {
+        const x = xOf(idx);
+        const v = visibleRange();
+        const pad = 28;
+        if (x < v.lo + pad) outer.scrollLeft -= (v.lo + pad - x);
+        else if (x > v.hi - pad) outer.scrollLeft += (x - (v.hi - pad));
     }
 
     const st = { hoverIdx: null, touchIdx: null, drawnIdx: null, mouseX: null, dragX: null, raf: 0 };
@@ -2298,8 +2556,34 @@ function initForecastCursor(hourly, hours, r, w, axisW) {
         // Measure after all the writes: one layout pass, not one per chart.
         for (const ch of charts) ch.labelW = Math.max(0, ...ch.placed.map((p) => p.el.offsetWidth));
         const d = new Date(hourly.time[idx]);
-        time.textContent = `${d.toLocaleDateString(getLocaleForDate(), { weekday: 'short' })} ${hourLabel(d.getHours())}`;
+        const locale = getLocaleForDate();
+        const hr = hourLabel(d.getHours());
+        time.textContent = `${d.toLocaleDateString(locale, { weekday: 'short' })} ${hr}`;
         time.style.left = (axisW + x) + 'px';
+        barTime.textContent = `${d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' })} · ${hr}`;
+    }
+
+    const zoomTitleEl = zoomBar && zoomBar.querySelector('.forecast-zoom-title');
+    const baseZoomTitle = zoomTitleEl ? zoomTitleEl.innerHTML : '';
+
+    function updateBarVisibility() {
+        if (st.touchIdx !== null) {
+            // Mobile touch cursor active: swap into the single top sticky bar.
+            if (zoomBar) zoomBar.hidden = true;
+            bar.hidden = false;
+            prevBtn.disabled = st.touchIdx <= 0;
+            nextBtn.disabled = st.touchIdx >= hours - 1;
+        } else {
+            bar.hidden = true;
+            if (zoomBar) {
+                zoomBar.hidden = false;
+                if (zoomTitleEl) {
+                    zoomTitleEl.innerHTML = st.hoverIdx !== null
+                        ? `${baseZoomTitle} <span class="forecast-zoom-hover">· ${escapeHtml(barTime.textContent)}</span>`
+                        : baseZoomTitle;
+                }
+            }
+        }
     }
 
     function render() {
@@ -2308,8 +2592,9 @@ function initForecastCursor(hourly, hours, r, w, axisW) {
         const idx = st.hoverIdx !== null ? st.hoverIdx : st.touchIdx;
         handle.style.left = (axisW + (st.touchIdx !== null ? xOf(st.touchIdx) : nowX)) + 'px';
         scrollEl.classList.toggle('fc-on', idx !== null);
+        if (idx !== null && idx !== st.drawnIdx) { draw(idx); st.drawnIdx = idx; }
+        updateBarVisibility();
         if (idx === null) return;
-        if (idx !== st.drawnIdx) { draw(idx); st.drawnIdx = idx; }
         // Labels sit right of the line unless they'd run under the right axis.
         const hi = visibleRange().hi;
         for (const ch of charts) {
@@ -2317,13 +2602,114 @@ function initForecastCursor(hourly, hours, r, w, axisW) {
         }
     }
 
-    // Mouse: hover anywhere over the forecast; over the axes hides the line.
+    function stepTouch(delta) {
+        if (st.touchIdx === null) return;
+        const next = Math.min(hours - 1, Math.max(0, st.touchIdx + delta));
+        if (next === st.touchIdx) return;
+        st.touchIdx = next;
+        ensureVisible(next);
+        render();
+    }
+
+    // Hold-to-repeat on 1-hour steppers so scrubbing across a day is effortless.
+    for (const btn of [prevBtn, nextBtn]) {
+        const delta = Number(btn.dataset.step);
+        let holdTimer = 0, repeatTimer = 0;
+        const stopRepeat = () => {
+            clearTimeout(holdTimer); holdTimer = 0;
+            clearInterval(repeatTimer); repeatTimer = 0;
+        };
+        btn.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 || btn.disabled) return;
+            e.preventDefault();
+            stepTouch(delta);
+            holdTimer = setTimeout(() => {
+                repeatTimer = setInterval(() => stepTouch(delta), 80);
+            }, 350);
+        });
+        btn.addEventListener('pointerup', stopRepeat);
+        btn.addEventListener('pointerleave', stopRepeat);
+        btn.addEventListener('pointercancel', stopRepeat);
+        btn.addEventListener('click', (e) => { if (e.detail === 0) stepTouch(delta); });
+    }
+    if (zoomBtn) {
+        zoomBtn.addEventListener('click', () => {
+            if (st.touchIdx !== null && onPointZoom) onPointZoom(st.touchIdx);
+        });
+    }
+    if (zoomOutBtn) {
+        zoomOutBtn.addEventListener('click', () => {
+            if (onZoomReset) onZoomReset();
+        });
+    }
+    clearBtn.addEventListener('click', () => {
+        st.touchIdx = null;
+        render();
+    });
+
+    // Mouse: hover anywhere over the forecast; drag across any chart to brush-zoom.
+    let brush = null;
+    function updateBrush() {
+        if (!brush || !brush.active) return;
+        const loIdx = Math.min(idxAt(brush.startX), idxAt(brush.curX));
+        const hiIdx = Math.max(idxAt(brush.startX), idxAt(brush.curX));
+        const left = axisW + xOf(loIdx);
+        const width = Math.max(2, xOf(hiIdx) - xOf(loIdx));
+        for (const ch of charts) {
+            ch.brushEl.hidden = false;
+            ch.brushEl.style.left = left + 'px';
+            ch.brushEl.style.width = width + 'px';
+        }
+        const locale = getLocaleForDate();
+        const d1 = new Date(hourly.time[loIdx]);
+        const d2 = new Date(hourly.time[hiIdx]);
+        const fmt = (d) => `${d.toLocaleDateString(locale, { weekday: 'short' })} ${hourLabel(d.getHours())}`;
+        if (zoomTitleEl) {
+            zoomTitleEl.textContent = `${fmt(d1)} – ${fmt(d2)}`;
+        } else {
+            time.textContent = `${fmt(d1)} – ${fmt(d2)}`;
+            time.style.left = (left + width / 2) + 'px';
+            scrollEl.classList.add('fc-on', 'fc-brushing');
+        }
+    }
+    function clearBrush() {
+        brush = null;
+        for (const ch of charts) ch.brushEl.hidden = true;
+        scrollEl.classList.remove('fc-brushing');
+        scrollEl.classList.toggle('fc-on', st.hoverIdx !== null || st.touchIdx !== null);
+        updateBarVisibility();
+    }
     function hoverFromMouse() {
+        if (brush && brush.active) return;
         const o = outer.getBoundingClientRect();
         const inside = st.mouseX !== null && st.mouseX >= o.left + axisW && st.mouseX <= o.right - axisW;
         st.hoverIdx = inside ? idxAt(st.mouseX) : null;
         render();
     }
+    outer.addEventListener('pointerdown', (e) => {
+        if (!onBrushZoom || e.pointerType !== 'mouse' || e.button !== 0) return;
+        if (!e.target.closest('.chart-row-inner') || e.target.closest('.chart-axis')) return;
+        e.preventDefault();
+        brush = { id: e.pointerId, startX: e.clientX, curX: e.clientX, active: false };
+    });
+    const onWinPointerMove = (e) => {
+        if (!brush || e.pointerId !== brush.id) return;
+        brush.curX = e.clientX;
+        if (!brush.active && Math.abs(brush.curX - brush.startX) >= 8) {
+            brush.active = true;
+            st.hoverIdx = null;
+            render();
+        }
+        if (brush.active) updateBrush();
+    };
+    const onWinPointerUp = (e) => {
+        if (!brush || e.pointerId !== brush.id) return;
+        const wasActive = brush.active;
+        const lo = Math.min(idxAt(brush.startX), idxAt(e.clientX));
+        const hi = Math.max(idxAt(brush.startX), idxAt(e.clientX));
+        clearBrush();
+        if (wasActive && hi - lo >= 3) onBrushZoom(lo, hi);
+    };
     outer.addEventListener('pointermove', (e) => {
         if (e.pointerType !== 'mouse') return;
         st.mouseX = e.clientX;
@@ -2335,22 +2721,41 @@ function initForecastCursor(hourly, hours, r, w, axisW) {
         hoverFromMouse();
     });
 
-    // Touch: a tap (not a scroll swipe — the browser cancels those) on a
-    // chart drops the line there.
+    // Touch: tap a chart to drop the line; tap outside the charts/bar to clear.
+    // Scroll swipes exceed the movement threshold and are ignored.
     let tap = null;
-    outer.addEventListener('pointerdown', (e) => {
-        if (e.pointerType === 'mouse' || e.target.closest('.fc-handle')) return;
+    const onDocPointerDown = (e) => {
+        if (e.pointerType === 'mouse' || e.target.closest('.fc-handle') || e.target.closest('.fc-bar')) return;
         tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now() };
-    });
-    outer.addEventListener('pointercancel', () => { tap = null; });
-    outer.addEventListener('pointerup', (e) => {
+    };
+    const onDocPointerCancel = () => { tap = null; };
+    const onDocPointerUp = (e) => {
         if (!tap || e.pointerId !== tap.id) return;
-        const isTap = Math.abs(e.clientX - tap.x) < 10 && Math.abs(e.clientY - tap.y) < 10 && Date.now() - tap.t < 500;
+        const isTap = Math.abs(e.clientX - tap.x) < 12 && Math.abs(e.clientY - tap.y) < 12 && Date.now() - tap.t < 500;
         tap = null;
-        if (!isTap || !e.target.closest('.chart-row-inner') || e.target.closest('.chart-axis')) return;
-        st.touchIdx = idxAt(e.clientX);
-        render();
-    });
+        if (!isTap) return;
+        if (e.target.closest('.chart-row-inner') && !e.target.closest('.chart-axis')) {
+            st.touchIdx = idxAt(e.clientX);
+            render();
+        } else if (st.touchIdx !== null) {
+            st.touchIdx = null;
+            render();
+        }
+    };
+    document.addEventListener('pointerdown', onDocPointerDown);
+    document.addEventListener('pointercancel', onDocPointerCancel);
+    document.addEventListener('pointerup', onDocPointerUp);
+    window.addEventListener('pointermove', onWinPointerMove);
+    window.addEventListener('pointerup', onWinPointerUp);
+    window.addEventListener('pointercancel', clearBrush);
+    _fcCursorCleanup = () => {
+        document.removeEventListener('pointerdown', onDocPointerDown);
+        document.removeEventListener('pointercancel', onDocPointerCancel);
+        document.removeEventListener('pointerup', onDocPointerUp);
+        window.removeEventListener('pointermove', onWinPointerMove);
+        window.removeEventListener('pointerup', onWinPointerUp);
+        window.removeEventListener('pointercancel', clearBrush);
+    };
 
     // Touch: drag the handle. Near either edge the days scroll along.
     function autoScroll() {
