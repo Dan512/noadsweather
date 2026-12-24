@@ -1555,10 +1555,15 @@ section {
 
 /* Only apply overflow hidden where needed for scrollable content */
 #hourly-section,
-#daily-section,
 #details-section,
 #radar-section {
     overflow: hidden;
+}
+
+/* clip (instead of hidden) keeps rounded corners without breaking position:sticky on .fc-bar */
+#daily-section {
+    overflow: hidden;
+    overflow: clip;
 }
 
 /* Ensure spacing after column-spanning elements */
@@ -1947,6 +1952,178 @@ body.is-dragging .weather-col:empty {
     flex-shrink: 0;
 }
 
+.forecast-day-zoomable {
+    cursor: pointer;
+    transition: box-shadow 0.15s, background-color 0.15s;
+}
+
+.forecast-day-zoomable:hover {
+    box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.forecast-day-zoomable .forecast-date {
+    text-decoration: underline dotted var(--border);
+    text-underline-offset: 2px;
+}
+
+.forecast-day-strip {
+    display: flex;
+    gap: 0.35rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0.45rem;
+    margin-bottom: 0.45rem;
+}
+
+.forecast-strip-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.1rem;
+    padding: 0.35rem 0.55rem;
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-control);
+    background: var(--card-bg);
+    color: var(--text);
+    cursor: pointer;
+    flex-shrink: 0;
+    touch-action: manipulation;
+}
+
+.forecast-strip-day:hover {
+    border-color: var(--accent);
+}
+
+.forecast-strip-active {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.forecast-strip-meta {
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.forecast-zoom-bar {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.5rem;
+    padding: 0.35rem 0.5rem;
+    background: var(--card-bg);
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-control);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.forecast-zoom-bar[hidden] {
+    display: none;
+}
+
+.forecast-zoom-hover {
+    color: var(--fc-cursor);
+    font-variant-numeric: tabular-nums;
+}
+
+.forecast-zoom-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.forecast-zoom-title {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+}
+
+.forecast-zoom-temps {
+    margin-left: 0.25rem;
+    font-size: 0.85rem;
+}
+
+.forecast-zoom-btn,
+.forecast-zoom-reset {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    min-height: 32px;
+    padding: 0 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--card-bg);
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.forecast-zoom-reset {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.forecast-zoom-btn {
+    min-width: 32px;
+    padding: 0;
+}
+
+.forecast-zoom-btn:hover:not(:disabled),
+.forecast-zoom-reset:hover {
+    background: var(--btn-hover-bg);
+    border-color: var(--accent);
+}
+
+.forecast-zoom-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.forecast-header-zoomed {
+    display: none;
+}
+
+.forecast-footer-zoomed {
+    display: none;
+}
+
+.chart-time-axis {
+    display: flex;
+    padding-top: 0.15rem;
+}
+
+.forecast-hour-track {
+    position: relative;
+    height: 1.05rem;
+    flex-shrink: 0;
+}
+
+.forecast-hour-tick {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.forecast-hour-tick.fc-tick-start {
+    transform: none;
+}
+
+.forecast-hour-tick.fc-tick-end {
+    transform: translateX(-100%);
+}
+
 .forecast-day:last-child {
     border-right: none;
 }
@@ -2135,8 +2312,34 @@ body.is-dragging .weather-col:empty {
     pointer-events: none;
 }
 
+/* Grafana-style brush selection band across all synced charts on desktop drag. */
+.fc-brush {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 2;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    border-left: 1.5px solid var(--accent);
+    border-right: 1.5px solid var(--accent);
+    pointer-events: none;
+}
+
+.fc-brush[hidden] {
+    display: none;
+}
+
+@media (pointer: fine) {
+    .chart-row-inner canvas {
+        cursor: crosshair;
+    }
+}
+
 .fc-on .fc-cursor {
     display: block;
+}
+
+.fc-brushing .fc-cursor {
+    display: none;
 }
 
 .fc-line {
@@ -2231,8 +2434,94 @@ body.is-dragging .weather-col:empty {
    the extra footer padding that only exists to make room for the handle. */
 [data-chart-cursor-off] .fc-cursor,
 [data-chart-cursor-off] .fc-time,
-[data-chart-cursor-off] .fc-handle {
+[data-chart-cursor-off] .fc-handle,
+[data-chart-cursor-off] .fc-bar {
     display: none !important;
+}
+
+/* Single top sticky toolbar for touch cursor controls — sits above the charts
+   so it never overlaps Wind Speed or any other chart row. */
+.fc-bar {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    margin-bottom: 0.5rem;
+    padding: 0.25rem 0.4rem;
+    background: var(--card-bg);
+    border: 1.5px solid var(--fc-cursor);
+    border-radius: var(--radius-control);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.fc-bar[hidden] {
+    display: none;
+}
+
+.fc-bar-time {
+    padding: 0 0.4rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.fc-bar-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.fc-bar-btn:hover:not(:disabled) {
+    background: var(--btn-hover-bg);
+}
+
+.fc-bar-btn:active:not(:disabled) {
+    background: var(--border-medium);
+}
+
+.fc-bar-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.fc-bar-zoom,
+.fc-bar-zoom-out {
+    color: var(--accent);
+    border-left: 1px solid var(--border-medium);
+    border-radius: 0;
+    padding-left: 0.1rem;
+}
+
+.fc-bar-clear {
+    color: var(--text-muted);
+    margin-left: 0.05rem;
+    border-left: 1px solid var(--border-medium);
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    padding-left: 0.15rem;
+}
+
+@media (pointer: coarse) {
+    .fc-bar-btn {
+        min-width: 40px;
+        height: 38px;
+    }
 }
 
 @media (pointer: coarse) {
