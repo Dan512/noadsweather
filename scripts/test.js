@@ -34,7 +34,8 @@ const city = (name, population, feature_code = 'PPL') => ({ ...place(name, ''), 
 const GEOCODER = {
     'Green': [place('Greensboro', 'North Carolina'), place('Green', 'Ohio'), place('Green Bay', 'Wisconsin')],
     'Green Bay': [place('Green Bay', 'Wisconsin')],
-    'Austin': [place('Austin', 'Texas'), place('Austin Park', 'Texas'), place('Austin', 'Minnesota')],
+    'Austin': [place('Austin', 'Texas'), place('Austin Park', 'Texas'), place('Austin', 'Minnesota'), place('Ardmore', 'Tennessee')],
+    'Munchen': [place('Munich', 'Bavaria', 'Germany'), place('Münchenstein', 'Basel', 'Switzerland')],
     'Paris': [...many('Paris', 9), place('Paris', 'Texas'), place('Paris', 'Ohio')], // Ohio is number 11
     'Portland': [place('Portland', 'Oregon'), place('Portland', 'Maine')],
     'Portland ME': [place('Portland Meadows', 'Oregon')],
@@ -138,6 +139,12 @@ async function testSearch() {
     siteLang = 'ko';
     assert.strictEqual(await found('부산'), '부산광역시, 부산광역시');    // the city, not the village English knows
     siteLang = 'en';
+
+    const names = async q => (await findPlaces(q)).places.map(p => p.name).join();
+    assert.strictEqual(await names('Austin T'), 'Austin,Austin Park');   // Ardmore, once called Austin, is hidden
+    assert.strictEqual(await names('Austin'), 'Austin,Austin Park,Austin');
+    assert.strictEqual(await names('Austin, Tennessee'), 'Ardmore');     // the only match: still offered
+    assert.strictEqual(await names('Munchen'), 'Munich,Münchenstein');   // another spelling of the top place
 
     const big = async q => (await searchBigCities(q)).map(p => p.name).join();
     assert.strictEqual(await big('chi'), 'Chicago,Chiba,Yantai'); // by size, no country, other names last

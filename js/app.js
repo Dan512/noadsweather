@@ -1234,13 +1234,20 @@ function inRegion(places, typed) {
         || plain(p.country).startsWith(f) || plain(p.localCountry).startsWith(f));
 }
 
+// The geocoder also matches old names: Ardmore, Tennessee was once "Austin". Drops
+// those when the top place has the typed name, but keeps "nyc" = New York.
+function hideOldNames(places, typed) {
+    const named = places.filter(p => plain(p.name).startsWith(plain(typed)));
+    return named.length > 0 && named[0] === places[0] ? named : places;
+}
+
 // `all`: every place with that name. `matched`: the ones in the region.
 async function searchInRegion(city, region) {
     const all = await searchPlaces(city);
     let matched = inRegion(all, region);
     // "Paris, Ohio" is not among the 10 biggest: look further down the list.
     if (matched.length === 0 && all.length === 10) matched = inRegion(await searchPlaces(city, 100), region);
-    return { all, matched };
+    return { all: hideOldNames(all, city), matched: hideOldNames(matched, city) };
 }
 
 // Finds places for "Austin", "Austin, TX", "Austin TX" and "Austin Texas".
@@ -1248,12 +1255,12 @@ async function searchInRegion(city, region) {
 async function findPlaces(query) {
     if (query.includes(',')) {
         const [city, region] = query.split(',').map(s => s.trim());
-        if (!region) return { places: await searchPlaces(city) };
+        if (!region) return { places: hideOldNames(await searchPlaces(city), city) };
         const { all, matched } = await searchInRegion(city, region);
         return matched.length > 0 ? { places: matched, city } : { places: all, unmatched: true };
     }
 
-    const full = await searchPlaces(query);
+    const full = hideOldNames(await searchPlaces(query), query);
     const words = query.trim().split(/\s+/);
     // A short last word may be a code ("Portland ME") or part of the name ("Santa Fe").
     const maybeCode = words[words.length - 1].length <= 3;
