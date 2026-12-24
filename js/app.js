@@ -19,7 +19,7 @@ const COUNTRY_NAMES = {
     IT: 'Italy', NL: 'Netherlands', PL: 'Poland', SE: 'Sweden',
     RU: 'Russia', JP: 'Japan', CN: 'China', KR: 'South Korea',
     IN: 'India', AE: 'United Arab Emirates', HK: 'Hong Kong',
-    SG: 'Singapore', ZA: 'South Africa',
+    SG: 'Singapore', ZA: 'South Africa', LR: 'Liberia', MM: 'Myanmar',
 };
 
 function normalizeCountry(c) {
@@ -944,8 +944,8 @@ function fetchTimeout(url, ms, opts) {
     return fetch(url, { ...opts, signal: controller.signal }).finally(() => clearTimeout(timer));
 }
 
-async function geocodeFetch(name, count = 10) {
-    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=${count}&language=en&format=json`;
+async function geocodeFetch(name, count = 10, language = 'en') {
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=${count}&language=${language}&format=json`;
     const res = await fetchTimeout(url, 8000);
     if (!res.ok) throw new Error('Geocoding request failed');
     return res.json();
@@ -1176,16 +1176,51 @@ function plain(s) {
     return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f.]/g, '').replace(/-/g, ' ').trim();
 }
 
+const NON_LATIN = /(?!\p{Script=Latin})\p{L}/u;
+const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+// Big cities are listed under their formal name only: 東京都, 大阪市, 서울특별시.
+const CITY_SUFFIXES = { ja: ['市', '都'], ko: ['특별시', '광역시', '시'], zh: ['市'] };
+
+// Asks in the site's language, for names the English search does not know ("Москва").
+async function fetchLocalNames(name, count) {
+    const lang = getCurrentLang();
+    if (lang === 'en') return [];
+    const names = [name];
+    if (CJK.test(name)) names.push(...(CITY_SUFFIXES[lang] || []).map(s => name + s));
+    const found = (await Promise.all(names.map(n => geocodeFetch(n, count, lang)))).flatMap(d => d.results || []);
+    const unique = [...new Map(found.map(r => [r.id, r])).values()];
+    return names.length > 1 ? unique.sort((a, b) => (b.population || 0) - (a.population || 0)) : unique;
+}
+
 async function searchPlaces(name, count) {
-    const data = await geocodeFetch(name, count);
-    return (data.results || []).map(r => ({
+    const english = async () => (await geocodeFetch(name, count)).results || [];
+    const local = () => fetchLocalNames(name, count);
+    // For other scripts English comes last: it knows two villages called 부산 but not Busan.
+    const [first, second] = NON_LATIN.test(name) ? [local, english] : [english, local];
+    let results = await first();
+    if (results.length === 0) results = await second();
+    return results.map(r => ({
         name: r.name,
         region: r.admin1 || '',
-        country: r.country || '',
+        // Units and alerts compare English names; localCountry is the one to show.
+        country: COUNTRY_NAMES[r.country_code] || r.country || '',
+        localCountry: r.country || '',
         countryCode: (r.country_code || '').toLowerCase(),
         lat: r.latitude,
         lon: r.longitude,
+        population: r.population || 0,
+        isCity: /^PPL/.test(r.feature_code), // GeoNames "populated place", not a country or park
     }));
+}
+
+// Suggestions for three letters, biggest cities first. Open-Meteo's own order is
+// odd for so little text ("lon" = Loni, London) but good for longer text.
+async function searchBigCities(letters) {
+    const all = await searchPlaces(letters, 100);
+    const isPrefix = p => plain(p.name).startsWith(plain(letters));
+    // A first answer with another name is a known alias: "nyc" = New York.
+    const rank = p => (p === all[0] && !isPrefix(p) ? 0 : isPrefix(p) ? 1 : 2);
+    return all.filter(p => p.isCity).sort((a, b) => rank(a) - rank(b) || b.population - a.population);
 }
 
 // Places in a region typed as a code ("TX", "UK") or a name or its start ("Ontario").
@@ -1195,7 +1230,8 @@ function inRegion(places, typed) {
     const byCode = places.filter(p => p.countryCode === cc
         || (REGION_ABBRS[p.countryCode]?.[f] === plain(p.region)));
     if (byCode.length > 0) return byCode;
-    return places.filter(p => plain(p.region).startsWith(f) || plain(p.country).startsWith(f));
+    return places.filter(p => plain(p.region).startsWith(f)
+        || plain(p.country).startsWith(f) || plain(p.localCountry).startsWith(f));
 }
 
 // `all`: every place with that name. `matched`: the ones in the region.
@@ -1282,7 +1318,7 @@ function showLocationPicker(results) {
                 text-align:left;padding:0.5rem 0.75rem;background:var(--card-bg);color:var(--text);
                 border:1px solid var(--border);border-radius:6px;cursor:pointer;
                 font-size:0.9rem;transition:background 0.15s;
-            ">${escapeHtml(r.name)}, ${escapeHtml(r.region)}, ${escapeHtml(r.country)}</button>`;
+            ">${escapeHtml(r.name)}, ${escapeHtml(r.region)}, ${escapeHtml(r.localCountry || r.country)}</button>`;
         });
         html += '</div>';
         container.innerHTML = html;
@@ -3938,19 +3974,21 @@ function pickSuggestion(i) {
     const place = _suggestions[i];
     hideSuggestions();
     searchError.hidden = true;
-    openLocation([place.name, place.region || place.country].filter(Boolean).join(', '), place);
+    openLocation([place.name, place.region || place.localCountry].filter(Boolean).join(', '), place);
 }
 
 async function loadSuggestions(query) {
     const run = ++_suggestRun;
     let places = [];
-    try { places = (await findPlaces(query)).places; } catch { } // Search itself reports errors
+    try {
+        places = /^[^,]{3}$/.test(query) ? await searchBigCities(query) : (await findPlaces(query)).places;
+    } catch { } // Search itself reports errors
     if (run !== _suggestRun) return;
     if (places.length === 0) { hideSuggestions(); return; }
     // Same-looking rows (two "Green Bay, Virginia") cannot be told apart: keep the first.
     const rows = new Map();
     for (const p of places) {
-        const label = [p.name, p.region, p.country].filter(Boolean).join(', ');
+        const label = [p.name, p.region, p.localCountry].filter(Boolean).join(', ');
         if (!rows.has(label)) rows.set(label, p);
     }
     const shown = [...rows].slice(0, 6);
@@ -3966,7 +4004,7 @@ async function loadSuggestions(query) {
 searchInput.addEventListener('input', () => {
     const query = searchInput.value.trim();
     // Codes are looked up on Search only: half a zip code finds nothing useful.
-    if (query.length < 3 || /\d/.test(query)) { hideSuggestions(); return; }
+    if (query.length < (CJK.test(query) ? 2 : 3) || /\d/.test(query)) { hideSuggestions(); return; }
     clearTimeout(_suggestTimer);
     _suggestTimer = setTimeout(() => loadSuggestions(query), 300);
 });

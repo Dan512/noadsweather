@@ -30,6 +30,7 @@ const app = read('js/app.js');
 const CC = { 'United States': 'US', France: 'FR', 'United Kingdom': 'GB', Canada: 'CA', Australia: 'AU', Argentina: 'AR', Spain: 'ES', Ireland: 'IE' };
 const place = (name, admin1, country = 'United States') => ({ name, admin1, country, country_code: CC[country], latitude: 1, longitude: 2 });
 const many = (name, n) => Array.from({ length: n }, (_, i) => place(name, `Region ${i}`, 'France'));
+const city = (name, population, feature_code = 'PPL') => ({ ...place(name, ''), population, feature_code });
 const GEOCODER = {
     'Green': [place('Greensboro', 'North Carolina'), place('Green', 'Ohio'), place('Green Bay', 'Wisconsin')],
     'Green Bay': [place('Green Bay', 'Wisconsin')],
@@ -48,6 +49,9 @@ const GEOCODER = {
     'Sligo': [place('Sligo', 'Pennsylvania'), place('Sligo', 'Connacht', 'Ireland')],
     'Dublin': [place('Dublin', 'Ohio'), place('Dublin', 'Leinster', 'Ireland')],
     'Lifford': [place('Lifford', 'Ohio')],
+    'chi': [city('Chiba', 980), city('China', 1406585, 'PCLI'), city('Yantai', 7102), city('Chicago', 2664)],
+    '부산': [place('Pusan', 'Gyeongsangbuk-do', 'South Korea')],
+    'nyc': [city('New York', 8804), city('Nyckleby', 1)],
 };
 let zipDown = []; // countries whose postal lookup fails
 const ZIPS = { 'us/90210': 'Beverly Hills', 'mx/90210': 'San Mateo', 'gb/SW1A': 'Westminster', 'fi/00100': 'Helsinki' };
@@ -60,11 +64,25 @@ const fetchStub = async (url) => {
             ? { ok: true, json: async () => ({ places: [{ 'place name': ZIPS[key], latitude: '1', longitude: '2' }] }) }
             : { ok: false };
     }
-    return { ok: true, json: async () => ({ results: GEOCODER[u.searchParams.get('name')]?.slice(0, u.searchParams.get('count')) }) };
+    const name = u.searchParams.get('name'), lang = u.searchParams.get('language');
+    if (lang !== 'en') return { ok: true, json: async () => ({ results: LOCAL[`${lang}:${name}`] }) };
+    return { ok: true, json: async () => ({ results: GEOCODER[name]?.slice(0, u.searchParams.get('count')) }) };
 };
-const geocode = new Function('fetch', 't', 'showLocationPicker',
-    slice(app, 'function fetchTimeout', 'function showLocationPicker') + '; return geocode;'
-)(fetchStub, key => key, async results => ({ picker: results.length }));
+// What the geocoder knows only when asked in that language.
+const LOCAL = {
+    'ru:Москва': [{ id: 1, name: 'Москва', admin1: 'Москва', country: 'Россия', country_code: 'RU' }],
+    'ru:Париж': [{ id: 2, name: 'Париж', admin1: 'Иль-де-Франс', country: 'Франция', country_code: 'FR' },
+        { id: 3, name: 'Париж', admin1: 'Техас', country: 'США', country_code: 'US' }],
+    'ko:부산광역시': [{ id: 7, name: '부산광역시', admin1: '부산광역시', country: '대한민국', country_code: 'KR', population: 3285147 }],
+    'ja:東京都': [{ id: 4, name: '東京都', admin1: '東京都', country: '日本', country_code: 'JP', population: 9733276 }],
+    'ja:横浜': [{ id: 5, name: '横浜', admin1: '青森県', country: '日本', country_code: 'JP', population: 4412 }],
+    'ja:横浜市': [{ id: 6, name: '横浜市', admin1: '神奈川県', country: '日本', country_code: 'JP', population: 3777491 }],
+};
+let siteLang = 'en';
+const { geocode, searchBigCities, findPlaces } = new Function('fetch', 't', 'showLocationPicker', 'getCurrentLang',
+    slice(app, 'const COUNTRY_NAMES', 'function normalizeCountry')
+    + slice(app, 'function fetchTimeout', 'function showLocationPicker') + '; return { geocode, searchBigCities, findPlaces };'
+)(fetchStub, key => key, async results => ({ picker: results.length }), () => siteLang);
 
 async function testSearch() {
     const found = async q => { const r = await geocode(q); return r.picker ? `picker:${r.picker}` : `${r.name}, ${r.region}`; };
@@ -105,6 +123,25 @@ async function testSearch() {
     zipDown = ['us'];
     assert.strictEqual(await found('90210'), 'picker:1');  // US down: Mexico is offered, not loaded
     zipDown = [];
+
+    await assert.rejects(() => geocode('Москва'), /locationNotFound/); // English site
+    siteLang = 'ru';
+    assert.strictEqual((await geocode('Москва')).country, 'Russia');
+    assert.strictEqual((await geocode('Париж, Франция')).country, 'France'); // country typed in Russian
+    const texas = await geocode('Париж Техас');
+    assert.strictEqual(`${texas.country}/${texas.localCountry}`, 'United States/США'); // units and NWS alerts need the English name
+    assert.strictEqual(await found('Austin TX'), 'Austin, Texas');
+    siteLang = 'ja';
+    assert.strictEqual(await found('東京'), '東京都, 東京都');
+    assert.strictEqual((await findPlaces('横浜')).places.map(p => p.name).join(), '横浜市,横浜'); // the big one first
+    assert.strictEqual(await found('부산'), 'Pusan, Gyeongsangbuk-do'); // not known in Japanese: English is the backup
+    siteLang = 'ko';
+    assert.strictEqual(await found('부산'), '부산광역시, 부산광역시');    // the city, not the village English knows
+    siteLang = 'en';
+
+    const big = async q => (await searchBigCities(q)).map(p => p.name).join();
+    assert.strictEqual(await big('chi'), 'Chicago,Chiba,Yantai'); // by size, no country, other names last
+    assert.strictEqual(await big('nyc'), 'New York,Nyckleby');    // alias stays first
 }
 
 // 3. Forecast proxy allowlist, against the query fetchOpenMeteo really builds

@@ -87,7 +87,7 @@
         <h1>Privacy Policy</h1>
         <p><strong>No cookies. No tracking. No ads.</strong></p>
         <p>This site does not use cookies, does not track your location, and does not collect any personal information. We don't use third-party analytics, fingerprinting, or any form of user tracking. We count visits ourselves — anonymously, as described below.</p>
-        <p>The search box looks up places as you type. After three letters, the text in the box is sent directly from your browser to Open-Meteo's place search to suggest matching cities. Zip and postal codes are sent only when you press Search.</p>
+        <p>The search box looks up places as you type. After three letters (two in Chinese, Japanese or Korean), the text in the box is sent directly from your browser to Open-Meteo's place search to suggest matching cities. Zip and postal codes are sent only when you press Search.</p>
         <p>When you search for a city or zip code, the coordinates of that location (not your personal location) are sent to the following third-party services to retrieve weather data:</p>
         <ul>
             <li><strong>Open-Meteo</strong> — weather forecasts and air quality data. Forecast requests go through our own Cloud Run proxy (<code>pollen-proxy</code>), which adds our paid Open-Meteo API key so the key isn't exposed in the browser. The proxy receives only the coordinates being looked up and the forecast settings, with the same no-IP-logging configuration as our other proxies. If the proxy can't be reached, your browser asks Open-Meteo directly. Air quality data is called directly from your browser.</li>
